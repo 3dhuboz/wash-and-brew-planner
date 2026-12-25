@@ -211,6 +211,7 @@ button:disabled{opacity:.6;cursor:default}
 .dock button[aria-current="page"]:focus-visible{outline-color:var(--mol)}
 @media (max-width:375px){.line li{font-size:15px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#sharev{border-color:var(--mol);color:var(--mol);background:transparent;box-shadow:none}
 </style>
 </head>
 <body>
@@ -275,6 +276,7 @@ button:disabled{opacity:.6;cursor:default}
     <p id="v-sum"></p>
     <ol class="do" id="v-steps"></ol>
     <button class="main" id="start" type="button">Start this batch today</button>
+    <button type="button" id="sharev">Share this verdict</button>
     <div class="up"><b>Do it better next time</b><span id="v-up"></span></div>
   </div>
   <p class="muted small" style="margin-top:10px">The fermenter figure is an estimate from air temperature. A stick-on thermometer on the fermenter beats any estimate.</p>
@@ -780,6 +782,62 @@ if (typeof module !== "undefined") module.exports = KB;
     } catch (e) { $("tempnote").textContent = "No forecast just now. Type the high and low in."; }
     btn.disabled = false; btn.textContent = "Get this week's forecast";
   }
+  function verdictPoster() {
+    var p = current, W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H;
+    var x = c.getContext("2d"), MOL = "#1C100B", SUG = "#FFF1D6", FIRE = "#FF5A2B", SUN = "#FFC52B";
+    var G = {good:"#8FD14F", fix:SUN, swap:FIRE, warm:"#4FC9C0"}[p.state] || "#8FD14F", ink2 = p.state === "swap" || p.state === "fix" ? SUG : FIRE;
+    var D = '"Alfa Slab One", serif', B = '800 ', A = 'px Archivo, sans-serif';
+    x.fillStyle = G; x.fillRect(0, 0, W, H);
+    var band = p.state === "swap" ? SUN : FIRE, disc = p.state === "swap" ? FIRE : SUN;
+    x.fillStyle = band; x.fillRect(0, 0, W, 220); x.fillStyle = MOL; x.fillRect(0, 220, W, 10);
+    x.save(); x.beginPath(); x.rect(0, 0, W, 220); x.clip(); x.translate(1010, 40); x.lineWidth = 9; x.strokeStyle = MOL; x.fillStyle = disc;
+    for (var r = 0; r < 16; r++) { x.save(); x.rotate(r*Math.PI/8); x.beginPath(); x.roundRect(-10, -235, 20, 60, 10); x.fill(); x.stroke(); x.restore(); }
+    x.beginPath(); x.arc(0, 0, 130, 0, 7); x.fill(); x.stroke(); x.restore();
+    x.fillStyle = MOL; x.textBaseline = "alphabetic"; x.font = "54px " + D; x.fillText("Wash and brew planner", 64, 138);
+    // tag and stamp
+    var pill = p.pill, stamp = $("town").value + ", " + new Date().toLocaleDateString("en-AU", {day:"numeric", month:"short"});
+    x.font = B + 40 + A; var pw = x.measureText(pill).width + 56;
+    x.fillStyle = MOL; x.beginPath(); x.roundRect(64, 282, pw, 76, 10); x.fill(); x.fillStyle = SUG; x.fillText(pill, 92, 334);
+    var sw = x.measureText(stamp).width + 52; x.lineWidth = 6; x.strokeStyle = MOL; x.beginPath(); x.roundRect(W - 64 - sw, 285, sw, 70, 10); x.stroke(); x.fillStyle = MOL; x.fillText(stamp, W - 64 - sw + 26, 334);
+    // headline, at most two lines
+    function wrap(text, size) { x.font = size + "px " + D; var words = text.split(" "), lines = [], line = ""; words.forEach(function (w) { var t = line ? line + " " + w : w; if (x.measureText(t).width > W - 150 && line) { lines.push(line); line = w; } else line = t; }); lines.push(line); return lines; }
+    var size = 124, lines = wrap(p.head, size); while (lines.length > 2 && size > 70) { size -= 6; lines = wrap(p.head, size); }
+    lines.forEach(function (l, i) { var y = 480 + i*size*0.98; x.fillStyle = ink2; x.fillText(l, 72, y + 8); x.fillStyle = MOL; x.fillText(l, 64, y); });
+    var y0 = 480 + (lines.length - 1)*size*0.98;
+    x.font = B + 38 + A; x.fillText("Your fermenter, estimated", 64, y0 + 110);
+    var num = p.f.low === p.f.high ? String(p.f.low) : p.f.low + " to " + p.f.high, ns = 150; x.font = ns + "px " + D;
+    while (x.measureText(num).width > 640 && ns > 80) { ns -= 6; x.font = ns + "px " + D; }
+    x.fillText(num, 64, y0 + 110 + ns*0.92); var nw = x.measureText(num).width; x.font = B + 54 + A; x.fillText("°C", 64 + nw + 18, y0 + 110 + ns*0.92);
+    // thermometer bars
+    var y = KB.YEASTS[p.yeast], n = 15, gap = 10, bw = (W - 128 - gap*(n - 1))/n, base = 1178;
+    for (var i = 0; i < n; i++) {
+      var t = 12 + i*2, h = 96 + i*12, bx = 64 + i*(bw + gap), lit = t + 1 > p.f.low && t - 1 <= p.f.high, hot = t - 1 > y.hi;
+      x.lineWidth = 7; x.strokeStyle = MOL; x.fillStyle = lit ? MOL : G; x.beginPath(); x.roundRect(bx, base - h, bw, h, 5); x.fill(); x.stroke();
+      if (hot && !lit) { x.fillStyle = p.state === "swap" ? SUN : FIRE; x.fillRect(bx + 3, base - h + 3, bw - 6, 20); x.fillStyle = MOL; x.fillRect(bx, base - h + 23, bw, 6); }
+      x.fillStyle = lit ? SUG : MOL; x.font = B + 26 + A; var tw = x.measureText(String(t)).width; x.fillText(String(t), bx + (bw - tw)/2, base - 16);
+    }
+    x.fillStyle = MOL; x.fillRect(0, base, W, 8);
+    x.font = B + 36 + A; x.fillText(y.label + " is happy from " + y.lo + " to " + y.hi + " °C", 64, 1240);
+    x.fillStyle = MOL; x.fillRect(0, 1270, W, 80); x.fillStyle = SUG; x.font = B + 32 + A; x.fillText("3dhuboz.github.io/wash-and-brew-planner", 64, 1322);
+    return c;
+  }
+  window.__verdictPoster = verdictPoster;
+  $("sharev").addEventListener("click", async function () {
+    if (!current) return;
+    var btn = $("sharev"); btn.disabled = true;
+    try {
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      var blob = await new Promise(function (ok) { verdictPoster().toBlob(ok, "image/png"); });
+      var file = new File([blob], "brew-verdict.png", {type:"image/png"});
+      if (navigator.canShare && navigator.canShare({files:[file]})) {
+        await navigator.share({files:[file], title:"Wash and brew planner", text:current.head + " in " + $("town").value + "."});
+      } else {
+        var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "brew-verdict.png"; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      }
+    } catch (e) {}
+    btn.disabled = false;
+  });
   var standalone = !(window.claude && window.claude.use);
   $("live").addEventListener("click", standalone ? getMeteo : getForecast);
   if (standalone) { $("livebox").hidden = false; $("livesrc").textContent = "Weather data by Open-Meteo"; window.addEventListener("load", function () { if (!showCached()) getMeteo(); }); }
