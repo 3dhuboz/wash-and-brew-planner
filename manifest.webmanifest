@@ -1,0 +1,15 @@
+{
+  "name": "Wash and brew planner",
+  "short_name": "Wash planner",
+  "description": "Plan washes and kit beer around the Queensland heat.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1C100B",
+  "theme_color": "#FF5A2B",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
