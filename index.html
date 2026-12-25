@@ -296,6 +296,8 @@ button:disabled{opacity:.6;cursor:default}
 <section data-v="batches" class="stack" aria-labelledby="batches-h">
   <h2 id="batches-h">Your batches</h2>
   <p class="muted small" id="savenote">Batches save on this device. Only you can see them.</p>
+  <div class="row"><button type="button" id="bkout">Back up my batches</button><button type="button" id="bkin">Restore a backup</button><input type="file" id="bkfile" accept="application/json,.json" hidden></div>
+  <p class="muted small" id="bknote" hidden></p>
   <p class="up" id="history" hidden></p>
   <div class="stack" id="batches" style="gap:26px"><p class="empty">No batches yet. Go to Plan and press Start this batch today.</p></div>
 </section>
@@ -1111,6 +1113,8 @@ if (typeof module !== "undefined") module.exports = KB;
     size.addEventListener("change", function () { b.size = +size.value; saveBatch(b); primText(); });
     function set(k) { return function (v) { b[k] = v; saveBatch(b); check(); drawHistory(); }; }
     var del = el("button", {class:"del", type:"button", text:"Delete batch"});
+    var calBtn = el("button", {type:"button", text:"Add these dates to my calendar"});
+    calBtn.addEventListener("click", function () { calendarFile(b, rows); });
     del.addEventListener("click", function () { if (del.dataset.sure) removeBatch(b); else { del.dataset.sure = "1"; del.textContent = "Press again to delete"; } });
     var bottleBtn = el("button", {type:"button", text:b.bottled ? "Undo bottled" : "I bottled it today"});
     bottleBtn.addEventListener("click", function () { b.bottled = b.bottled ? null : today(); saveBatch(b); drawBatches(); });
@@ -1141,6 +1145,7 @@ if (typeof module !== "undefined") module.exports = KB;
       wash ? el("div", {class:"readings"}, [plainNum("sl-" + b.id, "Spirit collected, L", "sl", "0.05", "3.5"), plainNum("sa-" + b.id, "Its strength, %", "sa", "1", "90")]) : null, wash ? runOut : null,
       wash ? null : el("label", {for:"sz-" + b.id, text:"Bottle size"}, [size]), wash ? null : prim,
       wash ? null : el("div", {class:"row"}, [bottleBtn]),
+      el("div", {class:"row"}, [calBtn]),
       del
     ]);
     check(); primText();
@@ -1170,6 +1175,50 @@ if (typeof module !== "undefined") module.exports = KB;
     go("batches", true);
   });
   // Drawn after load so the form-restore script below leaves these self-saving fields alone.
+  function saveFile(name, type, text) {
+    var a = document.createElement("a"), u = URL.createObjectURL(new Blob([text], {type:type}));
+    a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+  }
+  function calendarFile(b, rows) {
+    var now = today(), label = KB.KITS[b.kit].label, out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Wash and brew planner//EN", "CALSCALE:GREGORIAN"];
+    var stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+    rows.forEach(function (r, i) {
+      if (r[1] < now) return;
+      out.push("BEGIN:VEVENT", "UID:" + b.id + "-" + i + "@wash-and-brew-planner", "DTSTAMP:" + stamp, "DTSTART;VALUE=DATE:" + r[1].replace(/-/g, ""), "DTEND;VALUE=DATE:" + KB.addDays(r[1], 1).replace(/-/g, ""),
+        "SUMMARY:" + (r[0] + ": " + label).replace(/([,;])/g, "\\$1"), "TRANSP:TRANSPARENT", "END:VEVENT");
+    });
+    out.push("END:VCALENDAR");
+    saveFile("brew-dates.ics", "text/calendar", out.join("\r\n") + "\r\n");
+  }
+  function note(t) { $("bknote").hidden = false; $("bknote").textContent = t; }
+  $("bkout").addEventListener("click", function () {
+    if (!batches.length) { note("There are no batches to back up yet."); return; }
+    saveFile("brew-batches-" + today() + ".json", "application/json", JSON.stringify({app:"wash-and-brew-planner", version:1, batches:batches}, null, 1));
+    note("Backup saved to your downloads. Keep it somewhere safe.");
+  });
+  $("bkin").addEventListener("click", function () { $("bkfile").value = ""; $("bkfile").click(); });
+  $("bkfile").addEventListener("change", function () {
+    var f = $("bkfile").files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onerror = function () { note("That file could not be read."); };
+    rd.onload = function () {
+      try {
+        var data = JSON.parse(rd.result), list = Array.isArray(data) ? data : data && data.batches, added = 0, updated = 0;
+        if (!Array.isArray(list)) throw new Error("shape");
+        var num = function (v, lo, hi) { return typeof v === "number" && v >= lo && v <= hi ? v : null; }, day = function (v) { return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null; };
+        list.forEach(function (r) {
+          if (!r || typeof r.id !== "string" || !/^[a-z0-9]{2,24}$/i.test(r.id) || !KB.KITS[r.kit] || !KB.YEASTS[r.yeast] || !day(r.start)) return;
+          var clean = {id:r.id, kit:r.kit, yeast:r.yeast, start:r.start, size:num(r.size, 100, 5000) || 750, og:num(r.og, 0.98, 1.2), g1:num(r.g1, 0.98, 1.2), d1:day(r.d1), g2:num(r.g2, 0.98, 1.2), d2:day(r.d2),
+            sl:num(r.sl, 0, 100), sa:num(r.sa, 0, 96), bottled:day(r.bottled), updated:num(r.updated, 0, 9e15) || 0};
+          var mine = batches.find(function (x) { return x.id === clean.id; });
+          if (!mine) { batches.push(clean); added++; } else if (clean.updated > (mine.updated || 0)) { Object.assign(mine, clean); updated++; }
+        });
+        saveLocal(); drawBatches();
+        note(added || updated ? "Restored " + added + " new and " + updated + " newer batch" + (added + updated === 1 ? "" : "es") + "." : "Nothing new in that backup.");
+      } catch (e) { note("That file is not a planner backup."); }
+    };
+    rd.readAsText(f);
+  });
   window.addEventListener("load", function () { drawBatches(); connect(); wake(); });
 })();
 </script>
