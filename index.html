@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wash and brew planner</title>
+<meta name="description" content="Plan sugar, rum and whisky washes and kit beer around the Queensland heat. Verdicts, batch tracking and spirit calculators.">
+<meta property="og:title" content="Wash and brew planner">
+<meta property="og:description" content="Is this week too hot to brew? A planner for Queensland home distillers and kit brewers.">
+<meta property="og:image" content="https://3dhuboz.github.io/wash-and-brew-planner/thumb.png">
+<meta property="og:url" content="https://3dhuboz.github.io/wash-and-brew-planner/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="thumb.png">
+<meta name="claude:search" content="A planner for home distillers and brewers in Queensland. Pick a sugar, rum or whisky wash or a beer kit, your town and where the fermenter sits; it pulls a live forecast, estimates how warm the ferment will run and says which yeast to use. It tracks each batch, checks gravity readings, does spirit yield and dilution maths, and answers questions through a built-in Claude assistant. A bold screenprint poster look: flat sun yellow, cane fire orange, cane green and verdigris panels on a dark molasses page, slab headlines, drawn stills, drums and bottles, and a thermometer of rising bars.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: "Cane fire". A flat-ink Queensland screenprint on a dark molasses page. Every tab opens with a full-bleed poster panel; on Plan the poster is the verdict itself. Flat colour, molasses key lines, hard offset shadows. Single theme by choice. */
+:root{color-scheme:dark;--mol:#1C100B;--sugar:#FFF1D6;--fire:#FF5A2B;--sun:#FFC52B;--cane:#8FD14F;--verd:#4FC9C0;--copper:#C8713A;--muted:rgba(255,241,214,.72);--mmuted:rgba(28,16,11,.76);--card:#FFFAEE;
+--display:"Alfa Slab One","Rockwell","Roboto Slab",Georgia,serif;--body:"Archivo","Segoe UI","Helvetica Neue",Arial,sans-serif;--pad:16px}
+@media (max-width:375px){:root{--pad:12px}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--mol);color:var(--sugar);font:400 16px/1.5 var(--body)}
+main{max-width:34rem;margin:0 auto;padding:0 var(--pad) calc(98px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:28px}
+main[data-view="plan"]>:not([data-v="plan"]),main[data-view="batches"]>:not([data-v="batches"]),main[data-view="still"]>:not([data-v="still"]),main[data-view="make"]>:not([data-v="make"]),main[data-view="help"]>:not([data-v="help"]){display:none}
+h1,h2,h3,h4,p{margin:0}
+h1,h2,h3,h4{text-wrap:balance;font-weight:400}
+h2{font:400 25px/1.05 var(--display)}
+.sub{font:400 22px/1.1 var(--display);color:var(--sun)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.muted{color:var(--muted)}
+.small{font-size:14px;line-height:1.45}
+.stack{display:flex;flex-direction:column;gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+a{color:var(--sun);font-weight:600}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.verdict :focus-visible,.batch :focus-visible,.law :focus-visible{outline-color:var(--mol)}
+
+/* Plan title bar */
+.room{position:relative;overflow:hidden;background:var(--fire);color:var(--mol);border-bottom:4px solid var(--mol)}
+.room.slim{display:none}
+.room .in{position:relative;max-width:34rem;margin:0 auto;padding:12px var(--pad) 11px}
+.room h1{position:relative;font:400 30px/.95 var(--display);max-width:15.5rem;text-shadow:3px 3px 0 var(--sun)}
+.room .sun{position:absolute;right:0;top:0;height:100%;width:140px}
+
+/* Tab posters */
+.poster{--g:var(--sun);--i2:var(--fire);position:relative;overflow:hidden;margin:0 calc(var(--pad)*-1);padding:0 var(--pad) 12px;height:176px;display:flex;align-items:flex-end;background:var(--g);color:var(--mol);border-bottom:4px solid var(--mol)}
+.poster.p-still{--g:var(--verd);--i2:var(--sun)}
+.poster.p-make{--g:var(--cane);--i2:var(--fire)}
+.poster.p-ask{--g:var(--sugar);--i2:var(--sun)}
+.poster::before{content:"";position:absolute;left:0;right:0;bottom:0;height:42%;background-image:radial-gradient(circle,rgba(28,16,11,.2) 1.5px,transparent 1.8px);background-size:7px 7px;-webkit-mask-image:linear-gradient(to top,#000,transparent);mask-image:linear-gradient(to top,#000,transparent);pointer-events:none}
+.poster svg{position:absolute;right:0;top:0;width:390px;height:172px;max-width:none;overflow:visible}
+.poster h1{position:relative;font:400 clamp(32px,9.1vw,36px)/.95 var(--display);text-shadow:3px 3px 0 var(--i2);animation:stamp .22s ease-out both;transform-origin:0 100%}
+@keyframes stamp{from{transform:scale(1.05)}to{transform:scale(1)}}
+
+/* Form */
+.setup{padding-top:10px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;align-items:end}
+.form .wide{grid-column:1/-1}
+.pair{display:grid;grid-template-columns:1.12fr 1fr;gap:8px;align-items:end}
+.pair label{letter-spacing:-.01em}
+.pair select{font-size:15px;letter-spacing:-.015em;padding-left:8px;padding-right:24px;background-position:right 7px center;background-size:13px 13px}
+#tempnote{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tempnote.long{white-space:normal}
+label{display:flex;flex-direction:column;gap:4px;font:800 14px/1.25 var(--body);color:var(--sugar);text-wrap:balance}
+select,input,textarea{font:800 17px/1.2 var(--body);color:var(--mol);background:var(--sugar);border:2px solid var(--mol);border-radius:4px;padding:10px 12px;min-height:48px;width:100%;min-width:0;color-scheme:light;box-shadow:inset 0 -3px 0 var(--copper)}
+select{-webkit-appearance:none;appearance:none;padding-right:34px;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%231C100B' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:16px 16px}
+textarea{font-weight:600;line-height:1.4}
+input::placeholder,textarea::placeholder{color:rgba(28,16,11,.5);font-weight:400;font-style:italic;opacity:1}
+button{font:800 16px/1.2 var(--body);min-height:52px;padding:10px 18px;border-radius:4px;border:2px solid var(--sugar);background:transparent;color:var(--sugar);cursor:pointer}
+button.main{background:var(--sun);color:var(--mol);border-color:var(--mol);box-shadow:4px 4px 0 var(--bs,var(--fire));transition:transform .06s,box-shadow .06s}
+button.main:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--bs,var(--fire))}
+button:disabled{opacity:.6;cursor:default}
+
+/* Verdict: the poster */
+.verdict{--g:var(--cane);--i2:var(--fire);--cap:var(--fire);--bs:var(--fire);position:relative;margin:0 calc(var(--pad)*-1);padding:16px var(--pad) 24px;background:var(--g);color:var(--mol);border-top:3px solid var(--mol);border-bottom:3px solid var(--mol);box-shadow:0 8px 0 var(--bs)}
+.verdict[data-state="fix"]{--g:var(--sun);--i2:var(--fire)}
+.verdict[data-state="swap"]{--g:var(--fire);--i2:var(--sun);--bs:var(--sun);--cap:var(--sun)}
+.verdict[data-state="warm"]{--g:var(--verd);--i2:var(--sun)}
+.verdict[data-state="fix"] button.main{background:var(--sugar)}
+.verdict[data-state="swap"] button.main{--bs:var(--mol)}
+.tag{align-self:flex-start;background:var(--mol);color:var(--sugar);font:800 14px/1 var(--body);padding:7px 12px;border-radius:4px}
+.verdict h3{font:400 clamp(34px,9.4vw,38px)/.95 var(--display);text-shadow:3px 3px 0 var(--i2);padding-right:3px}
+.thermo .read{display:flex;flex-direction:column;gap:2px;font:800 14px/1.25 var(--body)}
+.thermo .read b{display:flex;align-items:baseline;gap:8px;font-weight:400;white-space:nowrap}
+.thermo .read .n{font:400 clamp(44px,13.4vw,58px)/1 var(--display);font-variant-numeric:tabular-nums}
+.thermo .read .u{font:800 20px/1 var(--body)}
+.cells{display:flex;align-items:flex-end;gap:3px;height:112px;margin:10px -8px 0}
+.cells span{flex:1;min-width:0;height:calc(42px + var(--i,0)*5px);display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;border:2px solid var(--mol);border-radius:2px;font:800 12px/1 var(--body);letter-spacing:-.02em;color:var(--mol);font-variant-numeric:tabular-nums;background:linear-gradient(var(--mol),var(--mol)) bottom/100% 0 no-repeat}
+.cells span.lit{background-size:100% 100%;color:var(--sugar)}
+.cells span.hot{box-shadow:inset 0 9px 0 var(--cap),inset 0 11px 0 var(--mol)}
+.cells.go span.lit{animation:fill .26s cubic-bezier(.2,.7,.3,1) both;animation-delay:calc(var(--i)*24ms)}
+@keyframes fill{from{background-size:100% 0;color:var(--mol)}to{background-size:100% 100%;color:var(--sugar)}}
+.zone{position:relative;height:12px;margin:5px -8px 0}
+.zone i{position:absolute;top:0;height:10px;border:3px solid var(--mol);border-top:0;transition:left .2s,width .2s}
+.thermo .cap2{font:800 14px/1.3 var(--body);margin-top:3px}
+.verdict>p{font-size:17px;font-weight:600}
+.do{margin:0;padding:0;list-style:none;counter-reset:step;display:flex;flex-direction:column;gap:10px}
+.do li{position:relative;padding-left:38px;counter-increment:step;min-height:28px}
+.do li::before{content:counter(step);position:absolute;left:0;top:-3px;width:28px;text-align:center;font:400 24px/1.2 var(--display);color:var(--copper)}
+.verdict .do li::before{color:var(--mol)}
+.stamp{position:absolute;top:16px;right:var(--pad);max-width:calc(100% - var(--pad)*2 - 168px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:2px solid var(--mol);border-radius:4px;padding:5px 10px;font:800 14px/1 var(--body)}
+#start{width:100%;min-height:58px;font-size:18px;margin-top:4px}
+.up{background:var(--sugar);color:var(--mol);border:2px solid var(--mol);border-radius:4px;padding:12px 14px;font-weight:600}
+.up b{display:block;font:800 14px/1.3 var(--body);margin-bottom:2px}
+
+/* Ask */
+.ask textarea{min-height:96px;resize:vertical}
+#askgo,#neargo{flex:1 1 100%}
+.placard{background:var(--sugar);color:var(--mol);border:3px solid var(--mol);padding:16px;margin-right:6px;box-shadow:6px 6px 0 var(--fire)}
+.placard b{display:block;font:400 24px/1.05 var(--display);margin-bottom:8px}
+.placard p{font:600 17px/1.45 var(--body)}
+.placard .eg{margin-top:16px;font:800 14px/1.3 var(--body)}
+.placard ul{margin:6px 0 0;padding:0;list-style:none}
+.placard li{padding:10px 0;border-top:2px solid var(--copper);font-weight:600}
+.placard li:last-child{padding-bottom:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:8px 14px;font-weight:600;font-size:15px}
+.answer{background:var(--sugar);color:var(--mol);border:2px solid var(--mol);border-radius:4px;padding:14px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:5px 5px 0 var(--fire)}
+
+/* Batches: luggage tags */
+.tagwrap{filter:drop-shadow(5px 5px 0 var(--fire));margin-right:5px}
+.batch{background:var(--sugar);color:var(--mol);padding-bottom:14px;clip-path:polygon(20px 0,calc(100% - 20px) 0,100% 20px,100% 100%,0 100%,0 20px)}
+.batch>*{margin-left:14px;margin-right:14px}
+.batch .cap{position:relative;margin:0;display:flex;align-items:center;gap:12px;padding:30px 16px 14px 16px;background:var(--sun);border-bottom:3px solid var(--mol)}
+.batch[data-kind="beer"] .cap{background:var(--cane)}
+.batch .cap::after{content:"";position:absolute;left:50%;top:9px;margin-left:-7px;width:14px;height:14px;border-radius:50%;background:var(--mol)}
+.batch .cap h3{font:400 22px/1.05 var(--display)}
+.batch .cap p{font:600 14px/1.3 var(--body);margin-top:4px}
+.medal{flex:none;width:46px;height:46px;border-radius:4px;background:var(--mol);display:grid;place-items:center}
+.medal svg{width:30px;height:30px;fill:none;stroke:var(--sugar);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.next{font:800 20px/1.2 var(--body)}
+.line{list-style:none;padding:0;margin-top:0;margin-bottom:0;font-variant-numeric:tabular-nums}
+.line li{position:relative;display:flex;justify-content:space-between;gap:12px;padding:5px 0 5px 26px;font-weight:600}
+.line li::before{content:"";position:absolute;z-index:1;left:0;top:10px;width:12px;height:12px;border:2px solid var(--mol);background:var(--sugar)}
+.line li::after{content:"";position:absolute;left:5px;top:22px;bottom:-10px;width:2px;background:var(--copper)}
+.line li:last-child::after{display:none}
+.line li.past{color:var(--mmuted)}
+.line li.past::before{background:var(--mol)}
+.line li.now{font-weight:800}
+.line .when{white-space:nowrap;text-align:right}
+.line li.now::before{left:-2px;top:8px;width:16px;height:16px;background:var(--fire)}
+.readings{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.readings .wide{grid-column:1/-1}
+.rd{display:grid;grid-template-columns:1fr 1.3fr;gap:4px 10px}
+.rd label{grid-column:1/-1}
+.rd input[type=date]{font-size:15px;padding-left:8px;padding-right:6px}
+.batch label{color:var(--mol)}
+.batch select,.batch input{background-color:var(--card)}
+.batch .muted{color:var(--mmuted);font-weight:600}
+.batch button{border-color:var(--mol);color:var(--mol)}
+.result{--rs:var(--mol);border:2px solid var(--mol);border-radius:4px;background:var(--card);padding:10px 12px 10px 22px;box-shadow:inset 10px 0 0 var(--rs);font-weight:800}
+.result[data-r="ok"]{--rs:var(--cane)}
+.result[data-r="wait"]{--rs:var(--sun)}
+.result[data-r="stop"]{--rs:var(--fire)}
+.runh{font:400 21px/1.1 var(--display);border-top:2px solid var(--copper);padding-top:14px;margin-top:2px}
+.batch button.del,button.del{align-self:flex-start;min-height:44px;padding:0 2px;border:0;background:none;font:600 14px/1 var(--body);text-decoration:underline;text-underline-offset:3px;color:var(--mmuted)}
+.empty{border:2px dashed rgba(255,241,214,.55);border-radius:4px;padding:16px;font-weight:600}
+
+/* Make */
+.make{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:14px}
+.make b{display:block;font:400 21px/1.15 var(--display);color:var(--sun);margin-bottom:2px}
+.gin{list-style:none;margin:0;padding:0;font-variant-numeric:tabular-nums}
+.gin li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:2px solid rgba(200,113,58,.7);font-weight:600}
+.gin li b{font-weight:800;color:var(--sun)}
+.cost{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.big{display:flex;align-items:baseline;gap:8px;font:400 56px/1 var(--display);color:var(--sun);font-variant-numeric:tabular-nums}
+.big span{font:800 20px/1 var(--body);color:var(--sugar)}
+.block{border-top:2px solid var(--copper);padding-top:18px;margin-top:8px}
+.band{--bsh:var(--fire);margin:10px calc(var(--pad)*-1) 12px;padding:20px var(--pad) 24px;background:var(--sugar);color:var(--mol);border-top:3px solid var(--mol);border-bottom:3px solid var(--mol);box-shadow:0 6px 0 var(--bsh)}
+.band.b-sun{background:var(--sun)}
+.band.b-verd{background:var(--verd);--bsh:var(--sun)}
+.band .sub,.band h3,.band label,.band .big,.band .big span{color:var(--mol)}
+.band .muted{color:var(--mmuted);font-weight:600}
+.band :focus-visible{outline-color:var(--mol)}
+
+/* Still */
+.law{background:var(--sun);color:var(--mol);border:3px solid var(--mol);padding:16px}
+.law b{display:block;font:400 24px/1.05 var(--display);margin-bottom:8px}
+.law span{display:block;font:600 17px/1.45 var(--body)}
+.jar{display:flex;gap:14px;align-items:center}
+.jar svg{flex:none;width:50px;height:auto}
+.calc{display:grid;grid-template-columns:1.3fr 1.1fr .9fr;gap:8px;align-items:end}
+.out{font:600 16px/1.45 var(--body);color:var(--mmuted)}
+.out.has{font:800 20px/1.3 var(--body);color:var(--mol)}
+.safe{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.safe li{position:relative;padding-left:24px}
+.safe li::before{content:"";position:absolute;left:0;top:7px;width:11px;height:11px;background:var(--copper)}
+.safe.num{counter-reset:s;gap:12px}
+.safe.num li{counter-increment:s;padding-left:38px;min-height:28px}
+.safe.num li::before{content:counter(s);top:-3px;width:28px;height:auto;background:none;text-align:center;font:400 24px/1.2 var(--display);color:var(--fire)}
+.safe b{font-weight:800}
+
+/* Plan: three things */
+.tips>div{border-top:2px solid var(--mol);padding-top:14px}
+.tips h3{font:400 21px/1.15 var(--display);margin-bottom:6px}
+
+/* Dock */
+.dock{position:fixed;z-index:5;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--mol);border-top:3px solid var(--sugar);padding-bottom:env(safe-area-inset-bottom)}
+.dock button{min-height:60px;padding:7px 0 6px;border:0;border-radius:0;background:none;color:var(--sugar);font:800 12px/1 var(--body);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+.dock svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dock button[aria-current="page"]{background:var(--sun);color:var(--mol)}
+.dock button:focus-visible{outline-offset:-5px;outline-color:var(--sugar)}
+.dock button[aria-current="page"]:focus-visible{outline-color:var(--mol)}
+@media (max-width:375px){.line li{font-size:15px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="room"><div class="in">
+  <svg class="sun" viewBox="0 0 140 104" aria-hidden="true" preserveAspectRatio="xMaxYMin slice"><circle cx="100" cy="28" r="40" fill="#FFF1D6"/><path d="M113.0 75.2L115.8 91.0M90.5 74.2L86.4 89.7M70.6 63.8L60.3 76.1M56.9 46.0L42.4 52.7M52.0 24.0L36.0 24.0M56.9 2.0L42.4 -4.7M70.6 -15.8L60.3 -28.1M90.5 -26.2L86.4 -41.7M113.0 -27.2L115.8 -43.0" fill="none" stroke="#1C100B" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" /><path d="M113.0 75.2L115.8 91.0M90.5 74.2L86.4 89.7M70.6 63.8L60.3 76.1M56.9 46.0L42.4 52.7M52.0 24.0L36.0 24.0M56.9 2.0L42.4 -4.7M70.6 -15.8L60.3 -28.1M90.5 -26.2L86.4 -41.7M113.0 -27.2L115.8 -43.0" fill="none" stroke="#FFC52B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" /><circle cx="104" cy="24" r="40" fill="#FFC52B" stroke="#1C100B" stroke-width="3"/></svg>
+  <h1>Wash and brew planner</h1>
+  <p class="sr">Planned around the Queensland heat.</p>
+</div></header>
+
+<main id="main" data-view="plan">
+
+<div class="poster p-batches" data-v="batches"><svg viewBox="0 0 390 172" width="390" height="172" role="img" aria-label="Three fermenter drums with airlocks bubbling on a bench, linked by dotted lines, with a batch tag hanging from the newest"><path d="M-400 88.5H394" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M145 37Q158.0 12 171 37" fill="none" stroke="#1C100B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0 8.6"/><path d="M261 37Q274.0 12 287 37" fill="none" stroke="#1C100B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0 8.6"/><path d="M136 74H145" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M144 68H146Q148 68 148 70V78Q148 80 146 80H144Q142 80 142 78V70Q142 68 144 68Z" fill="#1C100B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M72 38H128Q138 38 138 48V78Q138 88 128 88H72Q62 88 62 78V48Q62 38 72 38Z" fill="#FFF1D6" transform="translate(3 3)"/><path d="M72 38H128Q138 38 138 48V78Q138 88 128 88H72Q62 88 62 78V48Q62 38 72 38Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M62 58.0H138 M62 74.0H138" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M61 31H139Q143 31 143 35V40Q143 44 139 44H61Q57 44 57 40V35Q57 31 61 31Z" fill="#1C100B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M97.0 21H103.0Q104.0 21 104.0 22V31Q104.0 32 103.0 32H97.0Q96.0 32 96.0 31V22Q96.0 21 97.0 21Z" fill="#FFF1D6" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M95.0 1H105.0Q111.0 1 111.0 7V17Q111.0 23 105.0 23H95.0Q89.0 23 89.0 17V7Q89.0 1 95.0 1Z" fill="#FFF1D6" transform="translate(2 2)"/><path d="M95.0 1H105.0Q111.0 1 111.0 7V17Q111.0 23 105.0 23H95.0Q89.0 23 89.0 17V7Q89.0 1 95.0 1Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M89.0 13H111.0" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><circle cx="120.0" cy="17" r="4" fill="#FFF1D6" stroke="#1C100B" stroke-width="3"/><circle cx="129.0" cy="26" r="2.5" fill="#FFF1D6" stroke="#1C100B" stroke-width="3"/><circle cx="131.0" cy="11" r="3" fill="#FFF1D6" stroke="#1C100B" stroke-width="3"/><path d="M252 74H261" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M260 68H262Q264 68 264 70V78Q264 80 262 80H260Q258 80 258 78V70Q258 68 260 68Z" fill="#1C100B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M188 38H244Q254 38 254 48V78Q254 88 244 88H188Q178 88 178 78V48Q178 38 188 38Z" fill="#FFF1D6" transform="translate(3 3)"/><path d="M188 38H244Q254 38 254 48V78Q254 88 244 88H188Q178 88 178 78V48Q178 38 188 38Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M178 58.0H254 M178 74.0H254" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M177 31H255Q259 31 259 35V40Q259 44 255 44H177Q173 44 173 40V35Q173 31 177 31Z" fill="#1C100B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M213.0 21H219.0Q220.0 21 220.0 22V31Q220.0 32 219.0 32H213.0Q212.0 32 212.0 31V22Q212.0 21 213.0 21Z" fill="#FFF1D6" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M211.0 1H221.0Q227.0 1 227.0 7V17Q227.0 23 221.0 23H211.0Q205.0 23 205.0 17V7Q205.0 1 211.0 1Z" fill="#FFF1D6" transform="translate(2 2)"/><path d="M211.0 1H221.0Q227.0 1 227.0 7V17Q227.0 23 221.0 23H211.0Q205.0 23 205.0 17V7Q205.0 1 211.0 1Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M205.0 13H227.0" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><circle cx="236.0" cy="17" r="4" fill="#FFF1D6" stroke="#1C100B" stroke-width="3"/><circle cx="245.0" cy="26" r="2.5" fill="#FFF1D6" stroke="#1C100B" stroke-width="3"/><path d="M368 74H377" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M376 68H378Q380 68 380 70V78Q380 80 378 80H376Q374 80 374 78V70Q374 68 376 68Z" fill="#1C100B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M304 38H360Q370 38 370 48V78Q370 88 360 88H304Q294 88 294 78V48Q294 38 304 38Z" fill="#FF5A2B" transform="translate(3 3)"/><path d="M304 38H360Q370 38 370 48V78Q370 88 360 88H304Q294 88 294 78V48Q294 38 304 38Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M294 58.0H370 M294 74.0H370" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M293 31H371Q375 31 375 35V40Q375 44 371 44H293Q289 44 289 40V35Q289 31 293 31Z" fill="#1C100B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M329.0 21H335.0Q336.0 21 336.0 22V31Q336.0 32 335.0 32H329.0Q328.0 32 328.0 31V22Q328.0 21 329.0 21Z" fill="#FFF1D6" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M327.0 1H337.0Q343.0 1 343.0 7V17Q343.0 23 337.0 23H327.0Q321.0 23 321.0 17V7Q321.0 1 327.0 1Z" fill="#FFF1D6" transform="translate(2 2)"/><path d="M327.0 1H337.0Q343.0 1 343.0 7V17Q343.0 23 337.0 23H327.0Q321.0 23 321.0 17V7Q321.0 1 327.0 1Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M321.0 13H343.0" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><circle cx="352.0" cy="17" r="4" fill="#FFF1D6" stroke="#1C100B" stroke-width="3"/><circle cx="361.0" cy="26" r="2.5" fill="#FFF1D6" stroke="#1C100B" stroke-width="3"/><circle cx="363.0" cy="11" r="3" fill="#FFF1D6" stroke="#1C100B" stroke-width="3"/><path d="M377 80C381 98 362 94 346 108" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><g transform="translate(316 99) rotate(5 29 9)"><path d="M10 0H48L58 10V56H0V10Z" fill="#FFF1D6" transform="translate(4 4)"/><path d="M10 0H48L58 10V56H0V10Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="29" cy="9" r="3.5" fill="#1C100B"/><path d="M9 21H18Q18 21 18 21V30Q18 30 18 30H9Q9 30 9 30V21Q9 21 9 21Z" fill="#FF5A2B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M25 25.5H48 M10 37.5H48 M10 47.5H34" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></g></svg><h1>Every batch, every reading</h1></div>
+<div class="poster p-still" data-v="still"><svg viewBox="0 0 390 172" width="390" height="172" role="img" aria-label="A copper pot still on an electric hotplate with a glowing coil, dripping spirit into a jar"><path d="M-400 86.5H236" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M104 56H136Q142 56 142 62V80Q142 86 136 86H104Q98 86 98 80V62Q98 56 104 56Z" fill="#FFF1D6" transform="translate(3 3)"/><path d="M104 56H136Q142 56 142 62V80Q142 86 136 86H104Q98 86 98 80V62Q98 56 104 56Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M99.5 65H140.5V80Q140.5 84.5 136 84.5H104Q99.5 84.5 99.5 80Z" fill="#FFC52B"/><path d="M99 65H141" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M98 50H142Q145 50 145 53V55Q145 58 142 58H98Q95 58 95 55V53Q95 50 98 50Z" fill="#1C100B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M313 164H323Q324 164 324 165V169Q324 170 323 170H313Q312 170 312 169V165Q312 164 313 164Z" fill="#1C100B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M381 164H391Q392 164 392 165V169Q392 170 391 170H381Q380 170 380 169V165Q380 164 381 164Z" fill="#1C100B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M305 146H399Q404 146 404 151V161Q404 166 399 166H305Q300 166 300 161V151Q300 146 305 146Z" fill="#FFF1D6" transform="translate(3 3)"/><path d="M305 146H399Q404 146 404 151V161Q404 166 399 166H305Q300 166 300 161V151Q300 146 305 146Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M308.5 156A5.5 5.5 0 1 0 319.5 156A5.5 5.5 0 1 0 308.5 156Z" fill="#FFC52B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M314 156L317 152" fill="none" stroke="#1C100B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M327.5 156A3.5 3.5 0 1 0 334.5 156A3.5 3.5 0 1 0 327.5 156Z" fill="#FF5A2B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M344 152H392 M344 160H392" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M306 140H398Q400 140 400 142V145Q400 147 398 147H306Q304 147 304 145V142Q304 140 306 140Z" fill="#1C100B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M306.0 133.5L307.8 135.8L309.5 136.7L311.2 135.8L313.0 133.5L314.8 131.2L316.5 130.3L318.2 131.2L320.0 133.5L321.8 135.8L323.5 136.7L325.2 135.8L327.0 133.5L328.8 131.2L330.5 130.3L332.2 131.2L334.0 133.5L335.8 135.8L337.5 136.7L339.2 135.8L341.0 133.5L342.8 131.2L344.5 130.3L346.2 131.2L348.0 133.5L349.8 135.8L351.5 136.7L353.2 135.8L355.0 133.5L356.8 131.2L358.5 130.3L360.2 131.2L362.0 133.5L363.8 135.8L365.5 136.7L367.2 135.8L369.0 133.5L370.8 131.2L372.5 130.3L374.2 131.2L376.0 133.5L377.8 135.8L379.5 136.7L381.2 135.8L383.0 133.5L384.8 131.2L386.5 130.3L388.2 131.2L390.0 133.5L391.8 135.8L393.5 136.7L395.2 135.8L397.0 133.5" fill="none" stroke="#1C100B" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M306.0 133.5L307.8 135.8L309.5 136.7L311.2 135.8L313.0 133.5L314.8 131.2L316.5 130.3L318.2 131.2L320.0 133.5L321.8 135.8L323.5 136.7L325.2 135.8L327.0 133.5L328.8 131.2L330.5 130.3L332.2 131.2L334.0 133.5L335.8 135.8L337.5 136.7L339.2 135.8L341.0 133.5L342.8 131.2L344.5 130.3L346.2 131.2L348.0 133.5L349.8 135.8L351.5 136.7L353.2 135.8L355.0 133.5L356.8 131.2L358.5 130.3L360.2 131.2L362.0 133.5L363.8 135.8L365.5 136.7L367.2 135.8L369.0 133.5L370.8 131.2L372.5 130.3L374.2 131.2L376.0 133.5L377.8 135.8L379.5 136.7L381.2 135.8L383.0 133.5L384.8 131.2L386.5 130.3L388.2 131.2L390.0 133.5L391.8 135.8L393.5 136.7L395.2 135.8L397.0 133.5" fill="none" stroke="#FF5A2B" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M306.0 133.5L307.8 135.8L309.5 136.7L311.2 135.8L313.0 133.5L314.8 131.2L316.5 130.3L318.2 131.2L320.0 133.5L321.8 135.8L323.5 136.7L325.2 135.8L327.0 133.5L328.8 131.2L330.5 130.3L332.2 131.2L334.0 133.5L335.8 135.8L337.5 136.7L339.2 135.8L341.0 133.5L342.8 131.2L344.5 130.3L346.2 131.2L348.0 133.5L349.8 135.8L351.5 136.7L353.2 135.8L355.0 133.5L356.8 131.2L358.5 130.3L360.2 131.2L362.0 133.5L363.8 135.8L365.5 136.7L367.2 135.8L369.0 133.5L370.8 131.2L372.5 130.3L374.2 131.2L376.0 133.5L377.8 135.8L379.5 136.7L381.2 135.8L383.0 133.5L384.8 131.2L386.5 130.3L388.2 131.2L390.0 133.5L391.8 135.8L393.5 136.7L395.2 135.8L397.0 133.5" fill="none" stroke="#FFC52B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /><path d="M352 50V16Q352 -5 330 -3L198 5Q176 6 176 22" fill="none" stroke="#1C100B" stroke-width="17" stroke-linecap="round" stroke-linejoin="round" /><path d="M352 50V16Q352 -5 330 -3L198 5Q176 6 176 22" fill="none" stroke="#C8713A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" /><path d="M176 42V49" fill="none" stroke="#1C100B" stroke-width="11" stroke-linecap="butt" stroke-linejoin="round" /><path d="M176 42V47.5" fill="none" stroke="#C8713A" stroke-width="5" stroke-linecap="butt" stroke-linejoin="round" /><path d="M157 18H195Q200 18 200 23V35Q200 40 195 40H157Q152 40 152 35V23Q152 18 157 18Z" fill="#FFF1D6" transform="translate(3 3)"/><path d="M157 18H195Q200 18 200 23V35Q200 40 195 40H157Q152 40 152 35V23Q152 18 157 18Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M159 25Q167.5 35 176 28Q184.5 21 193 31" fill="none" stroke="#C8713A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M150 14H202Q205 14 205 17V19Q205 22 202 22H150Q147 22 147 19V17Q147 14 150 14Z" fill="#FFC52B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M150 36H202Q205 36 205 39V41Q205 44 202 44H150Q147 44 147 41V39Q147 36 150 36Z" fill="#FFC52B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M153 54V78Q153 86 161 86H191Q199 86 199 78V54Z" fill="#FFF1D6" transform="translate(3 3)"/><path d="M154.5 74H197.5V78Q197.5 84.5 191 84.5H161Q154.5 84.5 154.5 78Z" fill="#FFC52B"/><path d="M153 54V78Q153 86 161 86H191Q199 86 199 78V54" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M154 74H198" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M176 52C180.5 58 182 60.500 182 63A6 6 0 1 1 170 63C170 60.500 171.5 58 176 52Z" fill="#FFC52B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M306 128C272 128 274 92 298 78C322 64 338 62 340 44L364 44C366 62 382 64 406 78C430 92 432 128 398 128Z" fill="#C8713A" transform="translate(4 4)"/><path d="M306 128C272 128 274 92 298 78C322 64 338 62 340 44L364 44C366 62 382 64 406 78C430 92 432 128 398 128Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M293 94C287 102 288 113 295 120" fill="none" stroke="#FFF1D6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /><path d="M281 112H423" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><g fill="#1C100B"><circle cx="295" cy="112" r="2.6"/><circle cx="314" cy="112" r="2.6"/><circle cx="333" cy="112" r="2.6"/><circle cx="352" cy="112" r="2.6"/><circle cx="371" cy="112" r="2.6"/><circle cx="390" cy="112" r="2.6"/><circle cx="409" cy="112" r="2.6"/></g><path d="M340 88A12 12 0 1 0 364 88A12 12 0 1 0 340 88Z" fill="#FFF1D6" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M352 88L359 80" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M340 38H364Q366 38 366 40V46Q366 48 364 48H340Q338 48 338 46V40Q338 38 340 38Z" fill="#FFC52B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><h1>Licence first. Then the still</h1></div>
+<div class="poster p-make" data-v="make"><svg viewBox="0 0 390 172" width="390" height="172" role="img" aria-label="Three bottles with blank labels, a citrus wheel behind them and a juniper sprig with three berries"><circle cx="234" cy="6" r="74" fill="#FFF1D6"/><path d="M164 2A74 74 0 1 0 312 2A74 74 0 1 0 164 2Z" fill="#FF5A2B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M175 2A63 63 0 1 0 301 2A63 63 0 1 0 175 2Z" fill="#FFF1D6" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M181 2A57 57 0 1 0 295 2A57 57 0 1 0 181 2Z" fill="#FFC52B"/><path d="M238 2L292.5 24.6M238 2L260.6 56.5M238 2L215.4 56.5M238 2L183.5 24.6M238 2L183.5 -20.6M238 2L215.4 -52.5M238 2L260.6 -52.5M238 2L292.5 -20.6" fill="none" stroke="#FFF1D6" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M231 2A7 7 0 1 0 245 2A7 7 0 1 0 231 2Z" fill="#FFF1D6"/><path d="M76 70Q118 58 150 14" fill="none" stroke="#1C100B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /><path d="M92.4 63.9Q100.3 54.7 103.0 35.8Q92.5 51.8 92.4 63.9ZM104.9 57.2Q114.3 63.7 132.2 63.6Q116.3 55.6 104.9 57.2ZM117.0 48.9Q122.4 39.6 120.3 23.1Q114.1 38.5 117.0 48.9ZM128.5 38.9Q137.5 43.2 152.5 39.3Q137.7 34.8 128.5 38.9ZM139.5 27.3Q143.1 18.6 138.0 5.3Q134.8 19.2 139.5 27.3ZM147.0 18.0Q155.3 13.7 159.9 0.2Q148.5 8.8 147.0 18.0Z" fill="#1C100B" stroke="#1C100B" stroke-width="2" stroke-linejoin="round"/><path d="M50.5 58A9.5 9.5 0 1 0 69.5 58A9.5 9.5 0 1 0 50.5 58Z" fill="#4FC9C0" transform="translate(2 2)"/><path d="M50.5 58A9.5 9.5 0 1 0 69.5 58A9.5 9.5 0 1 0 50.5 58Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="57" cy="55" r="2.3" fill="#FFF1D6"/><path d="M70.5 74A9.5 9.5 0 1 0 89.5 74A9.5 9.5 0 1 0 70.5 74Z" fill="#4FC9C0" transform="translate(2 2)"/><path d="M70.5 74A9.5 9.5 0 1 0 89.5 74A9.5 9.5 0 1 0 70.5 74Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="77" cy="71" r="2.3" fill="#FFF1D6"/><path d="M47.5 80.5A9.5 9.5 0 1 0 66.5 80.5A9.5 9.5 0 1 0 47.5 80.5Z" fill="#4FC9C0" transform="translate(2 2)"/><path d="M47.5 80.5A9.5 9.5 0 1 0 66.5 80.5A9.5 9.5 0 1 0 47.5 80.5Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="54" cy="77.5" r="2.3" fill="#FFF1D6"/><g transform="translate(-10 0)"><path d="M294 168.5H404" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M302 168V84C302 66 316 62 316 44V-12H328V44C328 62 342 66 342 84V168Z" fill="#4FC9C0" transform="translate(4 4)"/><path d="M302 168V84C302 66 316 62 316 44V-12H328V44C328 62 342 66 342 84V168Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M315 6H329Q331 6 331 8V15Q331 17 329 17H315Q313 17 313 15V8Q313 6 315 6Z" fill="#FFC52B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M310 88H334Q336 88 336 90V116Q336 118 334 118H310Q308 118 308 116V90Q308 88 310 88Z" fill="#FFF1D6" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M313 97H331M313 105H325" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M356 168V100C356 82 375 80 375 62V54H389V62C389 80 408 82 408 100V168Z" fill="#FFF1D6" transform="translate(4 4)"/><path d="M356 168V100C356 82 375 80 375 62V54H389V62C389 80 408 82 408 100V168Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M375 42H389Q392 42 392 45V52Q392 55 389 55H375Q372 55 372 52V45Q372 42 375 42Z" fill="#1C100B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M366 98H402Q404 98 404 100V118Q404 120 402 120H366Q364 120 364 118V100Q364 98 366 98Z" fill="#FFC52B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M326 168V144C326 130 343 128 343 116V108H357V116C357 128 374 130 374 144V168Z" fill="#C8713A" transform="translate(4 4)"/><path d="M326 168V144C326 130 343 128 343 116V108H357V116C357 128 374 130 374 144V168Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M343 97H357Q360 97 360 100V106Q360 109 357 109H343Q340 109 340 106V100Q340 97 343 97Z" fill="#1C100B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M335 143H365Q367 143 367 145V156Q367 158 365 158H335Q333 158 333 156V145Q333 143 335 143Z" fill="#FFF1D6" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M339 150.5H361" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></g></svg><h1>Turn clean spirit into gin</h1></div>
+<div class="poster p-ask" data-v="help"><svg viewBox="0 0 390 172" width="390" height="172" role="img" aria-label="A large question mark with a droplet for its dot, beside a map pin"><path d="M298 36C298 -24 380 -24 380 36C380 62 339 56 339 80" fill="none" stroke="#FFC52B" stroke-width="34" stroke-linecap="butt" stroke-linejoin="round" transform="translate(5 5)"/><path d="M298 36C298 -24 380 -24 380 36C380 62 339 56 339 80" fill="none" stroke="#1C100B" stroke-width="40" stroke-linecap="butt" stroke-linejoin="round" /><path d="M298 36C298 -24 380 -24 380 36C380 62 339 56 339 80" fill="none" stroke="#FF5A2B" stroke-width="34" stroke-linecap="butt" stroke-linejoin="round" /><path d="M279.5 36.500H316.5M320.5 80.500H357.5" fill="none" stroke="#1C100B" stroke-width="3" stroke-linecap="butt" stroke-linejoin="round" /><path d="M339 87C347 97 352.5 104 352.5 109.500A13.5 13.5 0 1 1 325.5 109.500C325.5 104 331 97 339 87Z" fill="#4FC9C0" transform="translate(4 4)"/><path d="M339 87C347 97 352.5 104 352.5 109.500A13.5 13.5 0 1 1 325.5 109.500C325.5 104 331 97 339 87Z" fill="none" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M332 108C332 112 334 115 337 116.500" fill="none" stroke="#FFF1D6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M-140 84C-10 22 110 34 190 80" fill="none" stroke="#1C100B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0 9"/><path d="M196 84C182 64 168 50 168 34A28 28 0 0 1 224 34C224 50 210 64 196 84Z" fill="#FF5A2B" transform="translate(4 4)"/><path d="M196 84C182 64 168 50 168 34A28 28 0 0 1 224 34C224 50 210 64 196 84Z" fill="#FFC52B" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M186 34A10 10 0 1 0 206 34A10 10 0 1 0 186 34Z" fill="#FFF1D6" stroke="#1C100B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><h1>Stuck? Ask about your batch</h1></div>
+
+<div class="band intro stack" data-v="plan" id="intro" hidden>
+  <h2 class="sub">New here?</h2>
+  <p>Pick what you are making, your nearest town and where the fermenter sits. The panel below tells you whether to brew this week, which yeast to use and how to handle the heat.</p>
+  <p class="muted small">Your batches save on this device and are private to you.</p>
+  <button class="main" type="button" id="introgo">Got it</button>
+</div>
+
+<section data-v="plan" class="stack setup" aria-labelledby="setup-h">
+  <h2 id="setup-h" class="sr">Your brew</h2>
+  <div class="form">
+    <label class="wide" for="kit">What you are making
+      <select id="kit"></select>
+    </label>
+    <div class="wide pair">
+      <label for="spot">Where the fermenter sits
+        <select id="spot"></select>
+      </label>
+      <label for="town">Nearest town
+        <select id="town"></select>
+      </label>
+    </div>
+    <label for="tmax">Daytime high, °C
+      <input id="tmax" type="number" inputmode="decimal" min="5" max="50" step="1">
+    </label>
+    <label for="tmin">Overnight low, °C
+      <input id="tmin" type="number" inputmode="decimal" min="-5" max="40" step="1">
+    </label>
+    <p class="wide muted small" id="tempnote"></p>
+    <div class="wide row" id="livebox" hidden><button type="button" id="live">Get this week's forecast</button><a id="livesrc" class="small" hidden target="_blank" rel="noopener">Forecast source</a></div>
+  </div>
+</section>
+
+<section data-v="plan" class="stack" aria-labelledby="verdict-h">
+  <h2 id="verdict-h" class="sr">This week</h2>
+  <div class="verdict stack" id="verdict" data-state="good" aria-live="polite">
+    <span class="tag" id="v-pill"></span>
+    <h3 id="v-head"></h3>
+    <span class="stamp" id="v-stamp"></span>
+    <div class="thermo" id="gauge" role="img">
+      <div class="read"><span>Your fermenter, estimated</span><b id="g-read"></b></div>
+      <div class="cells" id="g-cells"></div>
+      <div class="zone"><i id="g-zone"></i></div>
+      <div class="cap2" id="g-yeast"></div>
+    </div>
+    <p id="v-sum"></p>
+    <ol class="do" id="v-steps"></ol>
+    <button class="main" id="start" type="button">Start this batch today</button>
+    <div class="up"><b>Do it better next time</b><span id="v-up"></span></div>
+  </div>
+  <p class="muted small" style="margin-top:10px">The fermenter figure is an estimate from air temperature. A stick-on thermometer on the fermenter beats any estimate.</p>
+</section>
+
+<section data-v="help" class="stack ask" id="asksec" aria-labelledby="ask-h" hidden>
+  <h2 id="ask-h">Ask about your batch</h2>
+  <p class="muted small">Claude answers with your setup on the Plan tab and your latest batch in view. It can be wrong, so treat it as a second opinion.</p>
+  <div class="chips" id="chips"></div>
+  <label for="askq">Your question
+    <textarea id="askq" placeholder="e.g. My wash stopped bubbling on day 3. Is it finished?"></textarea>
+  </label>
+  <div class="row"><button class="main" type="button" id="askgo">Ask Claude</button><button class="quiet" type="button" id="askstop" hidden>Stop</button></div>
+  <div class="answer" id="askout" aria-live="polite" hidden></div>
+</section>
+
+<section data-v="batches" class="stack" aria-labelledby="batches-h">
+  <h2 id="batches-h">Your batches</h2>
+  <p class="muted small" id="savenote">Batches save on this device. Only you can see them.</p>
+  <p class="up" id="history" hidden></p>
+  <div class="stack" id="batches" style="gap:26px"><p class="empty">No batches yet. Go to Plan and press Start this batch today.</p></div>
+</section>
+
+<section data-v="make" class="stack" id="makesec" aria-labelledby="make-h">
+  <h2 id="make-h">From spirit to bottle</h2>
+  <ul class="make" id="makelist"></ul>
+  <div class="band b-sun stack">
+    <h3 class="sub">What a bottle costs you</h3>
+    <div class="cost">
+      <label for="cc">Ingredients for the batch, $<input id="cc" type="number" inputmode="decimal" step="0.5" min="0" placeholder="e.g. 35"></label>
+      <label for="cl">Spirit at 40%, L<input id="cl" type="number" inputmode="decimal" step="0.1" min="0" value="7"></label>
+    </div>
+    <p class="big" id="cbig">-</p>
+    <p class="muted small" id="cout">Enter what the sugar, yeast and clearing agent cost you.</p>
+  </div>
+  <h3 class="sub">Build a gin, no still needed</h3>
+  <p class="muted small">Steeping botanicals in spirit you already have makes a compound gin. Amounts follow the common distiller's rule of about 20 g of juniper per litre of pure alcohol, half as much coriander, a tenth as much root or spice, and a pinch of peel. Treat it as a starting point and adjust to taste.</p>
+  <div class="cost">
+    <label for="gl">Spirit, L<input id="gl" type="number" inputmode="decimal" step="0.1" min="0" value="1"></label>
+    <label for="ga">Its strength, %<input id="ga" type="number" inputmode="decimal" step="1" min="20" max="96" value="40"></label>
+    <label class="wide" for="gs" style="grid-column:1/-1">Style<select id="gs"><option value="classic">Classic dry</option><option value="citrus">Citrus forward</option><option value="spiced">Warm and spiced</option></select></label>
+  </div>
+  <ul class="gin" id="ginlist"></ul>
+  <ol class="do">
+    <li>Lightly crush the juniper and steep it in the spirit for 24 hours.</li>
+    <li>Add everything else and steep 12 to 24 hours more, tasting as you go.</li>
+    <li>Strain, then filter through a coffee filter. It will be pale gold, which is normal for a steeped gin.</li>
+  </ol>
+  <div class="band b-verd stack">
+    <h3 class="sub">Mix a liqueur to strength</h3>
+    <p class="muted small">Set the bottle, the strength and the sweetness. It works out the spirit, sugar and water.</p>
+    <div class="cost">
+      <label for="lv">Bottle size, mL<input id="lv" type="number" inputmode="numeric" step="50" min="100" value="700"></label>
+      <label for="lt">Liqueur strength, %<input id="lt" type="number" inputmode="decimal" step="1" min="5" max="60" value="25"></label>
+      <label for="ls">Your spirit, %<input id="ls" type="number" inputmode="decimal" step="1" min="20" max="96" value="40"></label>
+      <label for="lw">Sweetness<select id="lw"><option value="100">Lightly sweet</option><option value="200" selected>Sweet</option><option value="300">Very sweet</option></select></label>
+    </div>
+    <p class="out has" id="lout"></p>
+    <p class="muted small">Dissolve the sugar in the water first, add the spirit and your essence, then top up to the bottle's size if it falls short.</p>
+  </div>
+</section>
+
+<section data-v="help" class="stack" id="nearsec" aria-labelledby="near-h" hidden>
+  <h2 id="near-h">Shops and clubs near you</h2>
+  <p class="muted small">Claude searches the web for home brew and distilling suppliers and clubs around the town you picked. Check opening hours before you drive.</p>
+  <div class="row"><button class="main" type="button" id="neargo">Find shops and clubs near me</button></div>
+  <div class="answer" id="nearout" aria-live="polite" hidden></div>
+  <ul class="safe small" id="nearsrc" hidden></ul>
+</section>
+
+<div class="law" data-v="still" role="note"><b>Check your licence first</b><span>In Australia, distilling alcohol needs an excise manufacturer licence from the ATO, at any still size and even for your own use. Fermenting does not need one.</span></div>
+
+<section data-v="still" class="stack" aria-labelledby="still-h">
+  <h2 id="still-h">Staying safe</h2>
+  <ol class="safe num">
+    <li><b>Electric heat only.</b> Alcohol vapour catches fire, so no gas burners or open flames nearby, and keep the room well aired.</li>
+    <li><b>Never block or seal the outlet.</b> A still must always be open to the air.</li>
+    <li><b>Stay with it while it runs.</b></li>
+    <li><b>Throw away the first 50 mL</b> that comes off each 25 litre wash. It carries the harshest compounds.</li>
+    <li><b>Water it down to 40%</b> before filtering, storing or drinking. Strong spirit is a fire risk and hard on plastics.</li>
+    <li><b>Follow the manual for your still</b> on fill level, cooling water and when to stop collecting.</li>
+  </ol>
+  <div class="band b-verd stack">
+  <div class="jar">
+    <svg viewBox="0 0 60 126" aria-hidden="true">
+      <path d="M12 10H48V108Q48 120 30 120Q12 120 12 108Z" fill="#FFF1D6" stroke="#1C100B" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M15 50H45V108Q45 117 30 117Q15 117 15 108Z" fill="#FFC52B"/>
+      <path d="M26.500 3H33.500V62H26.500Z" fill="#FFF1D6" stroke="#1C100B" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M27.500 14h5M27.500 23h5M27.500 32h5" stroke="#1C100B" stroke-width="2"/><path d="M26.500 42h7" stroke="#FF5A2B" stroke-width="4"/>
+      <path d="M23 62H37V98Q37 106 30 106Q23 106 23 98Z" fill="#FFF1D6" stroke="#1C100B" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="30" cy="98" r="4" fill="#1C100B"/>
+    </svg>
+    <div><h3 class="sub">Water it down to drinking strength</h3><p class="muted small" style="margin-top:4px">Measure what came off the still, then add water.</p></div>
+  </div>
+  <div class="calc">
+    <label for="dl">Spirit collected, L<input id="dl" type="number" inputmode="decimal" step="0.05" min="0" placeholder="e.g. 3.5"></label>
+    <label for="da">Its strength, %<input id="da" type="number" inputmode="decimal" step="1" min="1" max="96" placeholder="e.g. 90"></label>
+    <label for="dt">Target, %<input id="dt" type="number" inputmode="decimal" step="1" min="1" max="95" value="40"></label>
+  </div>
+  <p class="out" id="dout">Enter what you collected and its strength.</p>
+  <p class="muted small">Read strength with a spirit hydrometer at 20 °C. The figure is slightly generous, because alcohol and water shrink a little when mixed. Add most of the water, measure, then finish.</p>
+  </div>
+</section>
+
+<section data-v="plan" class="stack" aria-labelledby="wd-h">
+  <h2 id="wd-h">Design your own sugar wash</h2>
+  <p class="muted small">Change the sugar or the water and see how strong the wash will be before you mix it.</p>
+  <div class="cost">
+    <label for="wk">Sugar, kg<input id="wk" type="number" inputmode="decimal" step="0.5" min="0" value="6"></label>
+    <label for="wl">Topped up to, L<input id="wl" type="number" inputmode="decimal" step="1" min="1" value="25"></label>
+  </div>
+  <p class="big" id="wbig"></p>
+  <p class="out has" id="wout" style="color:var(--sugar)"></p>
+</section>
+
+<section data-v="plan" class="stack tips band" aria-labelledby="tips-h">
+  <h2 id="tips-h">Three things that matter here</h2>
+  <div><h3>Take the chloramine out</h3><p>South-east Queensland tap water is treated with chloramine, which can leave a plastic, medicinal taste and does not air out overnight the way chlorine does. Crush a quarter of a Campden tablet into the water before the sugar or kit goes in.</p></div>
+  <div><h3>The first 36 hours make the heat</h3><p>A turbo wash throws most of its heat in the first day and a half, and the liquid can run several degrees above the air. Have frozen bottles ready then, and leave the fermenter out in the open.</p></div>
+  <div><h3>Never bottle beer on a guess</h3><p>Bottle only when two hydrometer readings a day apart are the same. Beer that is still fermenting keeps building pressure in the bottle, and in warm weather glass can burst. Keep new bottles in a lidded tub or box for the first two weeks.</p></div>
+  <p class="muted small">Brewing beer, cider and wine at home for your own use is legal in Australia. Everything here is an estimate, so trust your thermometer and hydrometer over the app.</p>
+</section>
+
+<div class="placard" data-v="help" id="helpnote"><b>Ask needs Claude</b><p>Open this page while signed in to Claude to use it.</p><p class="eg">Then you can ask things like:</p><ul><li>Why has my wash stalled?</li><li>Is it ready for the still?</li><li>How do I cool it in this heat?</li><li>Why does my spirit taste harsh?</li><li>How do I turn this into gin?</li></ul></div>
+<p class="empty" data-v="make" id="makenote" hidden>Pick a spirit wash on the Plan tab to see what you can make from it.</p>
+</main>
+
+<nav class="dock" aria-label="Sections">
+  <button type="button" data-go="plan"><svg viewBox="0 0 24 24"><path d="M12 3v10"/><circle cx="12" cy="17" r="4"/><path d="M9.5 6h5"/></svg>Plan</button>
+  <button type="button" data-go="batches"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Batches</button>
+  <button type="button" data-go="still"><svg viewBox="0 0 24 24"><path d="M6 20c-3 0-3-5 0-7 1.5-1.2 2-2 2-4h3c0 2 .5 2.8 2 4 3 2 3 7 0 7z"/><path d="M9.5 9V7c0-2.5 4.5-2.5 6.5-1l2 2"/><rect x="17" y="8" width="3.5" height="8" rx="1.5"/></svg>Still</button>
+  <button type="button" data-go="make"><svg viewBox="0 0 24 24"><path d="M10 3h4v4c0 1.5 2.5 2.5 2.5 5.5V19a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-6.500C7.5 9.5 10 8.5 10 7z"/><path d="M7.5 14h9"/></svg>Make</button>
+</nav>
+
+<script id="logic">
+// Pure brewing logic. No DOM in this block, so it can be tested on its own.
+var KB = (function () {
+  var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  // Typical monthly daytime highs and overnight lows, °C, Jan to Dec. Rounded; a starting point only.
+  var TOWNS = {
+    "Brisbane":      [[30,30,29,27,24,22,22,23,26,27,28,29],[21,21,20,17,14,12,10,11,14,16,19,20]],
+    "Gold Coast":    [[29,29,28,26,23,21,21,22,24,25,27,28],[22,22,21,18,15,13,12,12,15,17,19,21]],
+    "Sunshine Coast":[[29,29,28,26,23,21,21,22,24,26,27,28],[21,21,20,17,14,11,10,10,13,16,18,20]],
+    "Ipswich":       [[31,31,30,27,24,21,21,23,26,28,30,31],[20,20,18,14,10,7,5,6,10,14,17,19]],
+    "Toowoomba":     [[28,27,26,23,20,17,16,18,21,24,26,28],[17,17,15,12,9,6,5,6,9,12,14,16]],
+    "Bundaberg":     [[30,30,29,27,25,23,22,23,25,27,28,30],[21,21,20,17,14,11,10,10,13,17,19,21]],
+    "Rockhampton":   [[32,31,30,29,26,23,23,25,27,30,31,32],[22,22,21,18,14,11,10,11,14,17,20,21]],
+    "Mackay":        [[30,30,29,27,25,22,22,23,25,27,29,30],[23,23,22,19,16,13,12,13,16,19,21,23]],
+    "Townsville":    [[31,31,31,30,28,25,25,26,28,29,31,31],[24,24,23,21,18,15,14,15,18,21,23,24]],
+    "Cairns":        [[31,31,31,29,28,26,26,27,28,30,31,31],[24,24,23,22,20,18,17,17,19,21,22,23]],
+    "Mount Isa":     [[37,35,34,32,27,24,24,27,31,35,37,38],[24,23,22,18,13,9,9,11,15,19,22,23]]
+  };
+  // offset: how much warmer than the day's average the spot runs. swing: how much of the day-night swing reaches the brew.
+  var SPOTS = {
+    "inside":  {label:"Inside, no air-con", offset:1,   swing:0.25},
+    "under":   {label:"Under the house",    offset:-0.5,swing:0.2},
+    "shed":    {label:"Garage or shed",     offset:2,   swing:0.45},
+    "aircon":  {label:"Air-conditioned room", fixed:23, swing:0},
+    "fridge":  {label:"Brew fridge with a controller", fixed:19, swing:0}
+  };
+  var KITS = {
+    "sugar6":  {label:"Sugar wash, 6 kg (fastest)", type:"wash", sugar:6, days:5, upgrade:"Use dextrose or turbo sugar in place of table sugar, stir turbo carbon into the wash, and clear it before it goes near a still. Each one gives a cleaner spirit."},
+    "sugar8":  {label:"Sugar wash, 8 kg (most spirit)", type:"wash", sugar:8, days:8, upgrade:"An 8 kg wash is harder on the yeast. Dissolve the sugar fully before pitching and give it the full time. A wash that finishes dry beats a strong one that stalls."},
+    "rum":     {label:"Rum wash, molasses", type:"wash", rum:true, steady:true, days:7, upgrade:"Rum keeps its flavour through a pot still, not a reflux column. Rest the finished spirit on oak for a few weeks before judging it."},
+    "whisky":  {label:"Whisky wash, malt extract", type:"wash", whisky:true, steady:true, days:7, upgrade:"Whisky wants a pot still, which keeps the grain flavour. Next time steep 300 g of crystal malt in the warm water for 30 minutes before adding the extract, for a richer spirit."},
+    "lager":   {label:"Lager or draught", clean:true,  upgrade:"Swap the 1 kg of white sugar for 1 kg of brew enhancer or light dry malt. It adds body and removes the thin, cidery edge."},
+    "cerveza": {label:"Mexican cerveza",  clean:true,  upgrade:"Use 500 g light dry malt with 500 g dextrose in place of plain sugar, and serve it very cold."},
+    "pale":    {label:"Pale ale",         clean:false, upgrade:"Dry hop it. Drop 25 g of Galaxy or Vic Secret pellets in a hop bag into the fermenter on day 4."},
+    "real":    {label:"Real ale or bitter", clean:false, upgrade:"Use 1 kg of light dry malt in place of sugar for a fuller, maltier pint."},
+    "amber":   {label:"Amber or Irish red", clean:false, upgrade:"Use 1 kg of light dry malt in place of sugar, and give it four weeks in the bottle."},
+    "dark":    {label:"Dark ale",         clean:false, upgrade:"Use 1 kg of dark dry malt in place of sugar for a richer roast flavour."},
+    "stout":   {label:"Stout",            clean:false, upgrade:"Use 1 kg of dark dry malt, and leave the bottles six weeks. Stout rewards the wait more than any other kit."},
+    "wheat":   {label:"Wheat beer",       clean:false, upgrade:"Use 1 kg of wheat dry malt in place of sugar. Wheat yeast likes it warm, so this is a good summer kit."}
+  };
+  var YEASTS = {
+    "kit":   {label:"Kit yeast", lo:18, hi:24, days:7},
+    "kveik": {label:"Kveik yeast", lo:25, hi:38, days:4},
+    "classic": {label:"Classic turbo yeast", lo:20, hi:33},
+    "heat":  {label:"Heat turbo yeast", lo:25, hi:40},
+    "rum":   {label:"Rum distiller's yeast", lo:20, hi:34},
+    "whisky":{label:"Whisky distiller's yeast", lo:20, hi:35}
+  };
+  function r1(n){ return Math.round(n*10)/10; }
+
+  function typical(town, monthIndex){
+    var t = TOWNS[town]; return {max:t[0][monthIndex], min:t[1][monthIndex]};
+  }
+  // Estimated fermenter temperature range for the first days of fermentation.
+  // boost: heat the ferment makes at its peak. About 2 °C for beer, about 5 °C for a turbo sugar wash.
+  function fermenter(spotKey, tmax, tmin, boost){
+    var s = SPOTS[spotKey]; boost = boost == null ? 2 : boost;
+    if (spotKey === "fridge") { var set = boost > 2 ? 22 : 19; return {low:set, high:set, controlled:true}; }
+    if (s.fixed != null) return {low:s.fixed, high:s.fixed + boost - 1, controlled:false};
+    var avg = (tmax + tmin)/2, half = (tmax - tmin)/2;
+    var mid = avg + s.offset;
+    return {low:r1(mid - half*s.swing), high:r1(mid + half*s.swing + boost), controlled:false};
+  }
+  function rumPlan(kitKey, spotKey, tmax, tmin){
+    var kit = KITS[kitKey], f = fermenter(spotKey, tmax, tmin, 3);
+    if (f.controlled) f = {low:28, high:28, controlled:true};
+    var out = {f:f, kit:kit, yeast:"rum", state:"good", upgrade:kit.upgrade};
+    var mix = "Dissolve 9.5 kg of blackstrap molasses in hot water in the fermenter, top up to 25 litres with cold water, and stir in 50 g of dark spirits nutrient.";
+    var pitch = "Pitch rum distiller's yeast once the wash is under 35 °C.";
+    if (f.controlled){
+      out.pill = "Good to brew"; out.head = "Brew whenever you like";
+      out.sum = "A controlled fridge takes the weather out of it. Rum yeast likes it warm, so set it to 28 °C.";
+      out.steps = [mix, pitch, "Tape the controller probe to the side of the fermenter."];
+    } else if (f.high <= 34 && f.low >= 20){
+      out.pill = "Good to brew"; out.head = "Rum weather";
+      out.sum = "Your wash should sit between " + f.low + " and " + f.high + " °C. Rum yeast is comfortable from 20 to 34 °C, so a Queensland summer suits it.";
+      out.steps = [mix, pitch, "Leave plenty of headspace. Molasses foams hard in the first two days."];
+    } else if (f.high <= 34){
+      out.state = "warm"; out.pill = "Keep it warm"; out.head = "Too cold overnight";
+      out.sum = "Your wash could drop to " + f.low + " °C. Rum yeast slows below 20 °C.";
+      out.steps = [mix, pitch, "Wrap the fermenter in a blanket or sit it on a heat pad.", "Allow a few extra days before the first reading."];
+    } else {
+      out.state = "fix"; out.pill = "Brew with one fix"; out.head = "Brew, but cool it";
+      out.sum = "Your wash would peak near " + f.high + " °C, past the 34 °C that rum yeast handles.";
+      out.steps = [mix, pitch, "Stand the fermenter in a tub of water and swap in frozen 1.25 L bottles morning and night for the first three days.", "Put a fan on it and keep it out of the shed if you can."];
+    }
+    return out;
+  }
+  function whiskyPlan(kitKey, spotKey, tmax, tmin){
+    var kit = KITS[kitKey], f = fermenter(spotKey, tmax, tmin, 2);
+    if (f.controlled) f = {low:24, high:24, controlled:true};
+    var out = {f:f, kit:kit, yeast:"whisky", state:"good", upgrade:kit.upgrade};
+    var mix = "Dissolve 4.5 kg of light dry malt extract in warm water in the fermenter and top up to 25 litres. Stir in glucoamylase enzyme if you have it, so more of the malt ferments.";
+    var pitch = "Pitch whisky distiller's yeast once the wash is under 35 °C.";
+    if (f.controlled){
+      out.pill = "Good to brew"; out.head = "Brew whenever you like";
+      out.sum = "A controlled fridge takes the weather out of it. Set it to 24 °C for a clean whisky wash.";
+      out.steps = [mix, pitch, "Tape the controller probe to the side of the fermenter."];
+    } else if (f.high <= 35 && f.low >= 20){
+      out.pill = "Good to brew"; out.head = "Whisky weather";
+      out.sum = "Your wash should sit between " + f.low + " and " + f.high + " °C. Whisky yeast is comfortable from 20 to 35 °C.";
+      out.steps = [mix, pitch, "The cooler end of the range gives a cleaner spirit and the warmer end a fruitier one, so shade helps if you want it clean."];
+    } else if (f.high <= 35){
+      out.state = "warm"; out.pill = "Keep it warm"; out.head = "Too cold overnight";
+      out.sum = "Your wash could drop to " + f.low + " °C. Whisky yeast slows below 20 °C.";
+      out.steps = [mix, pitch, "Wrap the fermenter in a blanket or sit it on a heat pad.", "Allow a few extra days before the first reading."];
+    } else {
+      out.state = "fix"; out.pill = "Brew with one fix"; out.head = "Brew, but cool it";
+      out.sum = "Your wash would peak near " + f.high + " °C, past the 35 °C that whisky yeast handles.";
+      out.steps = [mix, pitch, "Stand the fermenter in a tub of water and swap in frozen 1.25 L bottles morning and night for the first three days.", "Put a fan on it and keep it out of the shed if you can."];
+    }
+    return out;
+  }
+  function washPlan(kitKey, spotKey, tmax, tmin){
+    if (KITS[kitKey].rum) return rumPlan(kitKey, spotKey, tmax, tmin);
+    if (KITS[kitKey].whisky) return whiskyPlan(kitKey, spotKey, tmax, tmin);
+    var kit = KITS[kitKey], f = fermenter(spotKey, tmax, tmin, 5);
+    var out = {f:f, kit:kit, yeast:"classic", state:"good", steps:[], upgrade:kit.upgrade};
+    var mix = "Dissolve " + kit.sugar + " kg of sugar in warm water in the fermenter, then top up to 25 litres.";
+    if (f.controlled){
+      out.pill = "Good to brew"; out.head = "Brew whenever you like";
+      out.sum = "A controlled fridge takes the weather out of it. Set it to 22 °C and use classic turbo yeast.";
+      out.steps = [mix, "Tape the controller probe to the side of the fermenter. A turbo wash makes a lot of its own heat in the first day and a half.", "Leave the fridge door shut and let the controller do the work."];
+    } else if (f.high <= 33 && f.low >= 18){
+      out.pill = "Good to brew"; out.head = "A good week for a wash";
+      out.sum = "Your wash should sit between " + f.low + " and " + f.high + " °C at its peak. Classic turbo yeast handles that.";
+      out.steps = [mix, "Pitch classic turbo yeast once the liquid is under 30 °C.", "Keep the fermenter in open air, not boxed in or wrapped. It needs to shed heat for the first 36 hours."];
+    } else if (f.low < 18 && f.high <= 33){
+      out.state = "warm"; out.pill = "Keep it warm"; out.head = "Too cold overnight";
+      out.sum = "Your wash could drop to " + f.low + " °C. Turbo yeast slows below 18 °C and can leave sugar behind.";
+      out.steps = [mix, "Pitch classic turbo yeast.", "From day 2, once the first burst of heat has passed, sit the fermenter on a heat pad or wrap it in a blanket.", "Allow two or three extra days before the first reading."];
+    } else {
+      out.state = f.high > 40 ? "swap" : "fix"; out.yeast = "heat";
+      out.pill = "Change the yeast"; out.head = f.high > 40 ? "Too hot, even for heat yeast" : "Use heat turbo yeast";
+      out.sum = "Your wash would peak near " + f.high + " °C. Classic turbo yeast struggles above the low 30s and can stall or die. Heat turbo yeast is made for this.";
+      out.steps = [kit.sugar > 6 ? "Drop to 6 kg of sugar this time. Heat turbo yeast is made for a 6 kg wash, and 8 kg adds more heat." : mix,
+        "Use heat turbo yeast in place of classic.", "Start with cool water so the mixed wash is near 25 °C when you pitch.",
+        "Keep the fermenter in open air with a fan on it for the first 36 hours."];
+      if (kit.sugar > 6) out.steps.splice(1, 0, "Dissolve 6 kg of sugar in warm water in the fermenter, then top up to 25 litres.");
+      if (f.high > 40) out.steps.push("That is still not enough this week. Stand the fermenter in a tub of water and swap in frozen 1.25 L bottles morning and night, or wait for a cooler spell.");
+    }
+    return out;
+  }
+  function plan(kitKey, spotKey, tmax, tmin){
+    if (KITS[kitKey].type === "wash") return washPlan(kitKey, spotKey, tmax, tmin);
+    var kit = KITS[kitKey], f = fermenter(spotKey, tmax, tmin);
+    var kveikName = kit.clean ? "Lutra kveik, which stays clean and lager-like" : "Voss kveik, which adds a light citrus note";
+    var out = {f:f, kit:kit, yeast:"kit", state:"good", steps:[]};
+    if (f.controlled){
+      out.pill = "Good to brew"; out.head = "Brew whenever you like";
+      out.sum = "A controlled fridge takes the weather out of it. Set it to 19 °C and use the yeast under the lid.";
+      out.steps = ["Set the controller to 19 °C and tape its probe to the side of the fermenter.", "After day 5, let it rise to 21 °C to help the yeast finish.", "Keep the bottles somewhere above 18 °C for two weeks so they carbonate."];
+    } else if (f.high <= 24 && f.low >= 16){
+      out.pill = "Good to brew"; out.head = "A good week for it";
+      out.sum = "Your fermenter should sit between " + f.low + " and " + f.high + " °C, right where kit yeast makes clean beer.";
+      out.steps = ["Use the yeast under the lid.", "Keep the fermenter out of direct sun and off a hot concrete slab.", "Check the stick-on thermometer morning and afternoon for the first three days."];
+    } else if (f.low < 16 && f.high <= 24){
+      out.state = "warm"; out.pill = "Keep it warm"; out.head = "Too cold overnight";
+      out.sum = "Your fermenter could drop to " + f.low + " °C. Kit yeast slows right down below 16 °C and can stall before it finishes.";
+      out.steps = ["Wrap the fermenter in a blanket or sleeping bag, or sit it on a heat pad.", "Move it inside, away from outside walls.", "Give it ten days before the first gravity reading. Cold brews finish slowly."];
+    } else if (f.high <= 27){
+      out.state = "fix"; out.pill = "Brew with one fix"; out.head = "Brew, but cool it";
+      out.sum = "Your fermenter would peak near " + f.high + " °C. Kit yeast above 24 °C makes harsh, solventy flavours. Bringing it down 3 to 4 degrees is enough.";
+      out.steps = ["Stand the fermenter in a tub or laundry sink of water.", "Swap two frozen 1.25 L bottles into the water morning and night for the first four days.", "Mix the kit with fridge-cold top-up water so it starts near 20 °C.", "Keep using the yeast under the lid."];
+    } else {
+      out.state = "swap"; out.yeast = "kveik"; out.pill = "Change the yeast"; out.head = "Too hot for kit yeast";
+      out.sum = "Your fermenter would peak near " + f.high + " °C. Leave the kit sachet out and pitch " + kveikName + ". Kveik is happiest between 25 and 38 °C.";
+      out.steps = ["Buy one sachet of kveik from a home brew shop and use it in place of the sachet under the lid.", "No cooling needed. Pitch it when the brew is anywhere from 25 to 35 °C."];
+      if (f.low < 25) out.steps.push("Nights dip to about " + f.low + " °C in the fermenter, so wrap it in a blanket to hold the heat in.");
+      out.steps.push("It ferments fast. Take the first gravity reading on day 4.");
+      out.steps.push("If you would sooner keep the kit yeast, wait for a week with highs under 26 °C or use a fridge.");
+    }
+    out.upgrade = kit.upgrade;
+    return out;
+  }
+
+  function addDays(iso, n){
+    var p = iso.split("-"); var d = new Date(+p[0], +p[1]-1, +p[2], 12);
+    d.setDate(d.getDate() + n);
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  }
+  function dayDiff(a, b){
+    function t(iso){ var p = iso.split("-"); return Date.UTC(+p[0], +p[1]-1, +p[2]); }
+    return Math.round((t(b) - t(a))/86400000);
+  }
+  function washTimeline(startIso, kitKey){
+    var d = KITS[kitKey].days;
+    return {brew:startIso, firstReading:addDays(startIso, d), secondReading:addDays(startIso, d+1), clear:addDays(startIso, d+1), ready:addDays(startIso, d+3)};
+  }
+  // Has the wash fermented out? A finished sugar wash reads about 0.990.
+  function washCheck(og, g1, d1, g2, d2, rum){
+    if (!(g1 > 0.98 && g1 < 1.2) || !(g2 > 0.98 && g2 < 1.2) || !d1 || !d2) return {r:"none", text:"Enter two readings and the day you took each."};
+    if (dayDiff(d1, d2) < 1) return {r:"wait", text:"Take the second reading at least a day after the first."};
+    var drop = g1 - g2;
+    if (drop > 0.0015) return {r:"stop", text:"Still fermenting. Gravity is falling, so leave it and read again tomorrow."};
+    if (!rum && g2 > 0.9965) return {r:"wait", text:"Steady, but there is sugar left. A finished wash reads about 0.990. Check the temperature is inside the yeast's range, give it a gentle stir and read again in two days."};
+    var res = {r:"ok", text: rum ? "Fermented out. Molasses and malt always leave some gravity behind, so a steady reading is the sign, not a low one. Add your clearing agent and leave it a day or two." : "Fermented out. Stir it hard to knock the gas out, then add your clearing agent and leave it a day or two."};
+    if (og > g2 && og < 1.2) res.abv = r1((og - g2)*131.25);
+    return res;
+  }
+  // Rough spirit maths. recovery: share of the alcohol a still collects as usable spirit.
+  function spirit(washLitres, washAbv, targetAbv){
+    var pure = washLitres*washAbv/100*0.85;
+    return {pure:r1(pure), atTarget:r1(pure/(targetAbv/100))};
+  }
+  // Water to add to bring spirit down to a target strength. Ignores the slight shrinkage when alcohol and water mix.
+  // How much of the wash's alcohol a still run collected.
+  function recovery(washLitres, washAbv, litres, abv){
+    if (!(washAbv > 0) || !(litres > 0) || !(abv > 0 && abv <= 96)) return null;
+    var got = litres*abv/100, had = washLitres*washAbv/100;
+    return {pure:Math.round(got*100)/100, share:Math.round(got/had*100)};
+  }
+  function dilute(litres, abv, targetAbv){
+    if (!(litres > 0) || !(abv > targetAbv) || !(targetAbv > 0)) return null;
+    return {water:Math.round(litres*(abv/targetAbv - 1)*100)/100, total:Math.round(litres*abv/targetAbv*100)/100};
+  }
+  function timeline(startIso, yeastKey, bottledIso){
+    var d = YEASTS[yeastKey].days;
+    var t = {brew:startIso, firstReading:addDays(startIso, d), secondReading:addDays(startIso, d+1), earliestBottle:addDays(startIso, d+1)};
+    var from = bottledIso || t.earliestBottle;
+    t.bottled = bottledIso || null;
+    t.firstTaste = addDays(from, 14);
+    t.best = addDays(from, 28);
+    return t;
+  }
+  // Is it safe to bottle? Readings are specific gravity, e.g. 1.010.
+  function bottleCheck(og, g1, d1, g2, d2){
+    if (!(g1 > 0.98 && g1 < 1.2) || !(g2 > 0.98 && g2 < 1.2) || !d1 || !d2) return {r:"none", text:"Enter two readings and the day you took each."};
+    var gap = dayDiff(d1, d2);
+    if (gap < 1) return {r:"wait", text:"Take the second reading at least a day after the first."};
+    var drop = g1 - g2;
+    if (drop < -0.0015) return {r:"wait", text:"The second reading is higher than the first, which should not happen. Spin the hydrometer to shake off bubbles and read again."};
+    if (drop > 0.0015) return {r:"stop", text:"Do not bottle. Gravity is still falling, so the yeast is still working. Read again tomorrow."};
+    if (g2 > 1.0145) return {r:"wait", text:"Steady, but high for a kit. Most finish between 1.006 and 1.014. Swirl the fermenter gently, keep it above 20 °C and read again in two days. If it has not moved by then, bottle in plastic PET bottles only."};
+    var res = {r:"ok", text:"Safe to bottle. Two steady readings a day apart means the yeast has finished."};
+    if (og > g2 && og < 1.2) res.abv = r1((og - g2)*131.25 + 0.5);
+    return res;
+  }
+  // Priming sugar: 8 g per litre. Carbonation drops are sized at one per 375 mL.
+  function priming(bottleMl, batchLitres){
+    var grams = r1(bottleMl*8/1000);
+    return {grams:grams, drops:Math.max(1, Math.round(bottleMl/375)), bottles:Math.ceil((batchLitres - 1)*1000/bottleMl), tsp:r1(grams/4)};
+  }
+  return {MONTHS:MONTHS, TOWNS:TOWNS, SPOTS:SPOTS, KITS:KITS, YEASTS:YEASTS, typical:typical, fermenter:fermenter, plan:plan, addDays:addDays, dayDiff:dayDiff, timeline:timeline, bottleCheck:bottleCheck, priming:priming, washTimeline:washTimeline, washCheck:washCheck, spirit:spirit, dilute:dilute, recovery:recovery};
+})();
+if (typeof module !== "undefined") module.exports = KB;
+</script>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    for (var k in (attrs || {})) {
+      if (k === "text") n.textContent = attrs[k];
+      else if (k === "on") for (var ev in attrs.on) n.addEventListener(ev, attrs.on[ev]);
+      else n.setAttribute(k, attrs[k]);
+    }
+    (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
+    return n;
+  }
+  function today() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
+  function nice(iso) { var p = iso.split("-"); return new Date(+p[0], +p[1]-1, +p[2], 12).toLocaleDateString("en-AU", {weekday:"short", day:"numeric", month:"short"}); }
+
+  // ---- Setup form ----
+  function fill(sel, entries) { entries.forEach(function (e) { sel.appendChild(el("option", {value:e[0], text:e[1]})); }); }
+  [["Spirit washes","wash"],["Beer kits",undefined]].forEach(function (g) {
+    var og = el("optgroup", {label:g[0]});
+    Object.keys(KB.KITS).forEach(function (k) { if (KB.KITS[k].type === g[1]) og.appendChild(el("option", {value:k, text:KB.KITS[k].label})); });
+    $("kit").appendChild(og);
+  });
+  fill($("town"), Object.keys(KB.TOWNS).map(function (k) { return [k, k]; }));
+  var SPOT_SHORT = {aircon:"Air-con room", fridge:"Brew fridge"};   // short names so the two selects sit side by side
+  fill($("spot"), Object.keys(KB.SPOTS).map(function (k) { return [k, SPOT_SHORT[k] || KB.SPOTS[k].label]; }));
+
+  var month = new Date().getMonth(), touched = false;
+  function loadTypical() {
+    var t = KB.typical($("town").value, month);
+    $("tmax").value = t.max; $("tmin").value = t.min;
+    $("tempnote").className = "wide muted small";
+    $("tempnote").textContent = "Typical for " + KB.MONTHS[month] + ". Change to this week's forecast.";
+  }
+  loadTypical();
+
+  var current = null;
+  function render() {
+    var tmax = parseFloat($("tmax").value), tmin = parseFloat($("tmin").value);
+    if (!isFinite(tmax) || !isFinite(tmin)) return;
+    if (tmin > tmax) { var s = tmax; tmax = tmin; tmin = s; }
+    var p = current = KB.plan($("kit").value, $("spot").value, tmax, tmin);
+    $("verdict").setAttribute("data-state", p.state);
+    $("v-pill").textContent = p.pill; $("v-head").textContent = p.head; $("v-sum").textContent = p.sum;
+    var y = KB.YEASTS[p.yeast];
+    cells.forEach(function (c) { var t = +c.dataset.t; c.classList.toggle("lit", t + 1 > p.f.low && t - 1 <= p.f.high); c.classList.toggle("hot", t > y.hi); });
+    $("v-stamp").textContent = $("town").value + ", " + new Date().toLocaleDateString("en-AU", {day:"numeric", month:"short"});
+    $("g-zone").style.left = ((y.lo - 11)/30*100) + "%"; $("g-zone").style.width = ((y.hi - y.lo)/30*100) + "%";
+    $("g-yeast").textContent = y.label + " is happy from " + y.lo + " to " + y.hi + " °C";
+    var gr = $("g-read"); gr.textContent = "";
+    gr.appendChild(el("span", {class:"n", text:String(p.f.low)}));
+    if (p.f.low !== p.f.high) { gr.appendChild(el("span", {class:"u", text:"to"})); gr.appendChild(el("span", {class:"n", text:String(p.f.high)})); }
+    gr.appendChild(el("span", {class:"u", text:"°C"}));
+    var gc = $("g-cells"), sig = p.state + "|" + p.f.low + "|" + p.f.high;
+    if (gc.getAttribute("data-sig") !== sig) { gc.setAttribute("data-sig", sig); gc.classList.remove("go"); void gc.offsetWidth; gc.classList.add("go"); }
+    $("gauge").setAttribute("aria-label", "Fermenter estimated at " + p.f.low + " to " + p.f.high + " degrees. " + y.label + " is comfortable from " + y.lo + " to " + y.hi + " degrees.");
+    var ol = $("v-steps"); ol.textContent = "";
+    p.steps.forEach(function (t) { ol.appendChild(el("li", {text:t})); });
+    $("v-up").textContent = p.upgrade;
+  }
+  var cells = [];
+  for (var tc = 12; tc <= 40; tc += 2) { var c = el("span", {text:String(tc), "data-t":tc, style:"--i:" + (tc - 12)/2}); $("g-cells").appendChild(c); cells.push(c); }
+  $("town").addEventListener("change", function () { touched = false; loadTypical(); render(); showCached(); });
+
+  // ---- Live forecast and questions, both answered by Claude from inside the page ----
+  var sample = null, FKEY = "kitbrew.forecast.v1";
+  function cacheGet() { try { return JSON.parse(localStorage.getItem(FKEY) || "{}") || {}; } catch (e) { return {}; } }
+  function applyForecast(f, when) {
+    $("tmax").value = Math.round(f.max); $("tmin").value = Math.round(f.min); touched = true;
+    $("tempnote").className = "wide muted small long";
+    $("tempnote").textContent = "Live forecast for " + $("town").value + ", fetched " + when + ". Highs average " + Math.round(f.max) + " °C" + (f.hottest ? " and peak at " + Math.round(f.hottest) + " °C" : "") + ". Lows average " + Math.round(f.min) + " °C.";
+    var a = $("livesrc");
+    if (typeof f.source === "string" && /^https:\/\//.test(f.source)) { a.href = f.source; a.hidden = false; } else a.hidden = true;
+    render();
+  }
+  function showCached() {
+    var c = cacheGet()[$("town").value];
+    if (c && c.day === today()) { applyForecast(c, "today"); return true; }
+    $("livesrc").hidden = true; return false;
+  }
+  // A call to Claude that never answers must not leave a button stuck: give up after a while.
+  function timed(run, ms) {
+    var ac = new AbortController(), t;
+    var stop = new Promise(function (_, no) { t = setTimeout(function () { try { ac.abort(); } catch (e) {} no({code:"timeout"}); }, ms); });
+    return Promise.race([run(ac.signal), stop]).finally(function () { clearTimeout(t); });
+  }
+  async function getForecast() {
+    if (!sample) return;
+    var town = $("town").value, btn = $("live");
+    btn.disabled = true; btn.textContent = "Checking the forecast…";
+    try {
+      var f = await timed(function (sig) { return sample.json("Search the web for the current 7 day weather forecast for " + town + ", Queensland, Australia. Prefer the Bureau of Meteorology. Reply with JSON only, in this shape: {\"max\": number, \"min\": number, \"hottest\": number, \"source\": string}. max is the average daily maximum over the next 7 days in °C, min is the average overnight minimum in °C, hottest is the highest daily maximum in °C, and source is the https URL of the page you relied on.", {webSearch:true, signal:sig}); }, 60000);
+      if (!f || !(f.max > 0 && f.max < 55) || !(f.min > -10 && f.min < 45)) throw new Error("bad");
+      if ($("town").value === town) {
+        var c = cacheGet(); c[town] = {max:f.max, min:f.min, hottest:f.hottest, source:f.source, day:today()};
+        try { localStorage.setItem(FKEY, JSON.stringify(c)); localStorage.setItem(FKEY + ".auto", "1"); } catch (e) {}
+        applyForecast(f, "just now");
+      }
+    } catch (e) {
+      if (e && e.code === "not_granted") $("livebox").hidden = true;
+      else $("tempnote").textContent = e && e.code === "rate_limited" ? "Claude is busy. Try the forecast again in a few minutes, or type the figures in." : e && e.code === "timeout" ? "The forecast took too long. Try again, or type this week's high and low in yourself." : "Could not get a forecast just now. Type this week's high and low in yourself.";
+    }
+    btn.disabled = false; btn.textContent = "Get this week's forecast";
+  }
+  var COORDS = {"Brisbane":[-27.47,153.03],"Gold Coast":[-28.00,153.43],"Sunshine Coast":[-26.65,153.07],"Ipswich":[-27.62,152.76],"Toowoomba":[-27.56,151.95],"Bundaberg":[-24.87,152.35],"Rockhampton":[-23.38,150.51],"Mackay":[-21.14,149.19],"Townsville":[-19.26,146.82],"Cairns":[-16.92,145.77],"Mount Isa":[-20.73,139.49]};
+  async function getMeteo() {
+    var town = $("town").value, c = COORDS[town], btn = $("live"); if (!c) return;
+    btn.disabled = true; btn.textContent = "Checking the forecast…";
+    try {
+      var r = await timed(function (sig) { return fetch("https://api.open-meteo.com/v1/forecast?latitude=" + c[0] + "&longitude=" + c[1] + "&daily=temperature_2m_max,temperature_2m_min&timezone=Australia%2FBrisbane&forecast_days=7", {signal:sig}); }, 20000);
+      if (!r.ok) throw new Error("http");
+      var d = (await r.json()).daily, hi = d.temperature_2m_max.filter(isFinite), lo = d.temperature_2m_min.filter(isFinite);
+      if (!hi.length || !lo.length) throw new Error("empty");
+      var avg = function (a) { return a.reduce(function (t, x) { return t + x; }, 0)/a.length; };
+      var f = {max:avg(hi), min:avg(lo), hottest:Math.max.apply(null, hi), source:"https://open-meteo.com/"};
+      if ($("town").value === town) {
+        var k = cacheGet(); k[town] = {max:f.max, min:f.min, hottest:f.hottest, source:f.source, day:today()};
+        try { localStorage.setItem(FKEY, JSON.stringify(k)); } catch (e) {}
+        applyForecast(f, "just now");
+      }
+    } catch (e) { $("tempnote").textContent = "No forecast just now. Type the high and low in."; }
+    btn.disabled = false; btn.textContent = "Get this week's forecast";
+  }
+  var standalone = !(window.claude && window.claude.use);
+  $("live").addEventListener("click", standalone ? getMeteo : getForecast);
+  if (standalone) { $("livebox").hidden = false; $("livesrc").textContent = "Weather data by Open-Meteo"; window.addEventListener("load", function () { if (!showCached()) getMeteo(); }); }
+
+  function context() {
+    var b = batches.slice().sort(function (a, c) { return a.start < c.start ? 1 : -1; })[0];
+    var c = {making:KB.KITS[$("kit").value].label, town:$("town").value + ", Queensland", fermenterSits:KB.SPOTS[$("spot").value].label,
+      daytimeHighC:+$("tmax").value, overnightLowC:+$("tmin").value, today:today()};
+    if (current) { c.estimatedFermenterC = current.f.low + " to " + current.f.high; c.plannerVerdict = current.head; c.yeastSuggested = KB.YEASTS[current.yeast].label; }
+    if (b) c.latestBatch = {making:KB.KITS[b.kit].label, yeast:KB.YEASTS[b.yeast].label, started:b.start, startingGravity:b.og || null, reading1:b.g1 || null, reading1Date:b.d1 || null, reading2:b.g2 || null, reading2Date:b.d2 || null};
+    return c;
+  }
+  var asking = null;
+  async function ask() {
+    var q = $("askq").value.trim(); if (!q || !sample) return;
+    var out = $("askout"); out.hidden = false; out.textContent = "Thinking…";
+    $("askgo").disabled = true; $("askstop").hidden = false; asking = new AbortController();
+    var mine = asking, gaveUp = false, timer = setTimeout(function () { gaveUp = true; try { mine.abort(); } catch (e) {} }, 90000);
+    try {
+      var r = await sample("You are a practical adviser for a hobbyist in Queensland, Australia who ferments sugar washes for spirits and brews beer from kits. Answer the question below in plain text with no markdown, in under 180 words, metric units, most important point first. Use their setup where it helps. Be specific about temperatures, gravity readings and timings. If the question involves running a still, give the safety point that matters, and mention once that distilling in Australia needs an ATO excise manufacturer licence. If you are unsure, say so.\n\nTheir setup: " + JSON.stringify(context()) + "\n\nQuestion: " + q,
+        {signal:asking.signal, cache:false, onText:function (t) { out.textContent = t.text; }});
+      out.textContent = r.text + (r.truncated ? "\n\n(The answer was cut short.)" : "");
+    } catch (e) {
+      if (e && e.code === "not_granted") $("asksec").hidden = true;
+      else if (gaveUp) out.textContent = "Claude took too long to answer. Check your connection and try again.";
+      else if (e && e.text) out.textContent = e.text;
+      else out.textContent = e && e.code === "rate_limited" ? "Claude is busy. Try again in a few minutes." : "No answer came back. Try again.";
+    }
+    clearTimeout(timer); $("askgo").disabled = false; $("askstop").hidden = true; asking = null;
+  }
+  $("askgo").addEventListener("click", ask);
+  $("askstop").addEventListener("click", function () { if (asking) asking.abort(); });
+  ["Why has my wash stalled?", "Is it ready for the still?", "How do I cool it in this heat?", "Why does my spirit taste harsh?", "How do I turn this into gin?"].forEach(function (t) {
+    $("chips").appendChild(el("button", {type:"button", text:t, on:{click:function () { $("askq").value = t; ask(); }}}));
+  });
+  async function near() {
+    if (!sample) return;
+    var town = $("town").value, out = $("nearout"), src = $("nearsrc"), btn = $("neargo");
+    out.hidden = false; out.textContent = "Searching around " + town + "…"; src.hidden = true; src.textContent = ""; btn.disabled = true;
+    try {
+      var r = await timed(function (sig) { return sample("Search the web for home brew and home distilling supply shops, and home brewing clubs, in or near " + town + ", Queensland, Australia. List up to five shops and up to three clubs that appear to be operating now. For each give the name, the suburb, and one short line on what they stock or do. Plain text only, no markdown, one item per line, shops first under the word Shops and clubs under the word Clubs. Leave out anything you could not find a current source for.",
+        {webSearch:true, signal:sig, onText:function (t) { out.textContent = t.text; }}); }, 90000);
+      out.textContent = r.text;
+      (r.sources || []).slice(0, 8).forEach(function (so) {
+        if (!so || typeof so.url !== "string" || !/^https:\/\//.test(so.url)) return;
+        src.appendChild(el("li", {}, [el("a", {href:so.url, target:"_blank", rel:"noopener", text:so.title || so.url})]));
+      });
+      src.hidden = !src.children.length;
+    } catch (e) {
+      if (e && e.code === "not_granted") $("nearsec").hidden = true;
+      else out.textContent = e && e.code === "rate_limited" ? "Claude is busy. Try again in a few minutes." : e && e.code === "timeout" ? "The search took too long. Try again in a moment." : "The search did not come back. Try again.";
+    }
+    btn.disabled = false;
+  }
+  $("neargo").addEventListener("click", near);
+  async function wake() {
+    try {
+      if (!window.claude || !window.claude.use) return;
+      sample = await window.claude.use("sample"); if (!sample) return;
+      $("asksec").hidden = false; $("helpnote").hidden = true;
+      var lim = null; try { lim = await sample.limits(); } catch (e) {}
+      if (lim && lim.webSearch) {
+        $("livebox").hidden = false; $("nearsec").hidden = false;
+        var auto = false; try { auto = localStorage.getItem(FKEY + ".auto") === "1"; } catch (e) {}
+        if (!showCached() && auto) getForecast();
+      }
+    } catch (e) {}
+  }
+
+  // ---- What to make, and what it costs ----
+  var MAKE = {
+    neutral:[["Vodka","Water the spirit down to 40%, then run it slowly through an activated carbon filter. Carbon is what takes the bite out."],
+      ["Gin","The quick way is a gin essence stirred into filtered 40% spirit. The traditional way is to steep juniper, coriander seed and citrus peel in the spirit and distil it again."],
+      ["Liqueurs and flavoured spirits","Filtered spirit takes essences well. Add the essence, and a liqueur base where the recipe asks, then rest it a week before judging."]],
+    whisky:[["New make","Fresh off the still it is clear and grainy. Water a little down to 40% and taste it before any oak, so you know what you made."],
+      ["Oaked whisky","Rest it on charred or toasted oak, tasting every week. Small amounts of spirit take on oak fast, so pull the oak as soon as it tastes right."],
+      ["Leave the carbon out","Skip the carbon filter. It strips the grain flavour that makes it whisky."]],
+    rum:[["White rum","Water it down to 40% and rest it for two weeks in glass. Skip the carbon filter, which strips the molasses flavour you worked for."],
+      ["Dark rum","Rest it on toasted oak for three to six weeks, tasting weekly. Pull the oak when it tastes right, because it keeps going."],
+      ["Spiced rum","Steep a vanilla pod, a cinnamon stick and a strip of orange peel in oaked rum for a few days, then strain."]]
+  };
+  function drawMake() {
+    var k = KB.KITS[$("kit").value];
+    $("makesec").hidden = k.type !== "wash"; $("makenote").hidden = k.type === "wash";
+    var ul = $("makelist"); ul.textContent = "";
+    (MAKE[k.rum ? "rum" : k.whisky ? "whisky" : "neutral"]).forEach(function (m) { ul.appendChild(el("li", {}, [el("b", {text:m[0]}), el("span", {text:m[1]})])); });
+  }
+  var GIN = {
+    classic:[["Juniper berries",1],["Coriander seed",.5],["Angelica root",.1],["Dried lemon peel",.01],["Dried orange peel",.01]],
+    citrus:[["Juniper berries",1],["Coriander seed",.5],["Angelica root",.1],["Dried lemon peel",.05],["Dried orange peel",.05]],
+    spiced:[["Juniper berries",1],["Coriander seed",.5],["Angelica root",.1],["Cassia bark",.1],["Dried orange peel",.01],["Cardamom",.01]]
+  };
+  function gin() {
+    var l = parseFloat($("gl").value), a = parseFloat($("ga").value), ul = $("ginlist"); ul.textContent = "";
+    if (!(l > 0) || !(a > 0)) return;
+    var x = 20*l*a/100;
+    GIN[$("gs").value].forEach(function (g) {
+      var grams = x*g[1];
+      ul.appendChild(el("li", {}, [el("span", {text:g[0]}), el("b", {text:grams < 0.5 ? "a pinch" : (grams >= 10 ? Math.round(grams) : grams.toFixed(1)) + " g"})]));
+    });
+  }
+  ["gl","ga"].forEach(function (id) { $(id).addEventListener("input", gin); });
+  $("gs").addEventListener("change", gin); gin();
+  function cost() {
+    var c = parseFloat($("cc").value), l = parseFloat($("cl").value);
+    if (!(c > 0) || !(l > 0)) { $("cbig").textContent = "-"; $("cout").textContent = "Enter what the sugar, yeast and clearing agent cost you."; return; }
+    var perBottle = c/(l/0.7), drinks = l*1000*0.4*0.789/10;
+    $("cbig").textContent = "$" + perBottle.toFixed(2); $("cbig").appendChild(el("span", {text:" a bottle"}));
+    $("cout").textContent = "That is per 700 mL bottle at 40%, or about " + Math.round(c/drinks*100) + " cents a standard drink. Power, water and your still are not counted.";
+  }
+  ["cc","cl"].forEach(function (id) { $(id).addEventListener("input", cost); });
+  $("kit").addEventListener("change", drawMake); drawMake();
+
+  // ---- Tabs: one view at a time, kept in the address so a link or the back button lands on it ----
+  var VIEWS = ["plan","batches","still","make"];
+  function go(v, push) {
+    if (VIEWS.indexOf(v) < 0) v = "plan";
+    $("main").setAttribute("data-view", v);
+    document.querySelector(".room").classList.toggle("slim", v !== "plan");
+    document.querySelectorAll(".dock button").forEach(function (b) { if (b.dataset.go === v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    if (push) { try { location.hash = v; } catch (e) {} window.scrollTo(0, 0); }
+  }
+  document.querySelectorAll(".dock button").forEach(function (b) { b.addEventListener("click", function () { go(b.dataset.go, true); }); });
+  window.addEventListener("hashchange", function () { go(location.hash.slice(1)); });
+  go(location.hash.slice(1));
+
+  // ---- First visit ----
+  (function () {
+    var seen = false; try { seen = localStorage.getItem("kitbrew.intro.v1") === "1"; } catch (e) {}
+    $("intro").hidden = seen;
+    $("introgo").addEventListener("click", function () { $("intro").hidden = true; try { localStorage.setItem("kitbrew.intro.v1", "1"); } catch (e) {} });
+  })();
+
+  // ---- Design your own sugar wash ----
+  function washDesign() {
+    var kg = parseFloat($("wk").value), l = parseFloat($("wl").value);
+    if (!(kg > 0) || !(l > 0)) { $("wbig").textContent = "-"; $("wout").textContent = "Enter the sugar and the volume."; return; }
+    var og = 1 + 0.384*kg/l, abv = (og - 0.990)*131.25, sp = KB.spirit(l, abv, 40);
+    $("wbig").textContent = ""; $("wbig").appendChild(document.createTextNode(abv.toFixed(1) + "%")); $("wbig").appendChild(el("span", {text:"alcohol when fermented out"}));
+    var t = "Starting gravity about " + og.toFixed(3) + ". Through a still, roughly " + sp.atTarget + " L at 40%.";
+    if (abv > 20) t += " Most yeast cannot finish a wash this strong. Use less sugar or more water.";
+    else if (abv > 15) t += " That is a strong wash. Use a yeast sachet rated for that much sugar and allow extra days.";
+    $("wout").textContent = t;
+  }
+  ["wk","wl"].forEach(function (id) { $(id).addEventListener("input", washDesign); }); washDesign();
+
+  // ---- Liqueur mixer: sugar takes up about 0.62 mL per gram once dissolved ----
+  function liqueur() {
+    var v = parseFloat($("lv").value), t = parseFloat($("lt").value), sp = parseFloat($("ls").value), sw = parseFloat($("lw").value);
+    if (!(v > 0) || !(t > 0) || !(sp > 0)) { $("lout").textContent = "Enter the bottle size and both strengths."; return; }
+    if (t >= sp) { $("lout").textContent = "Your spirit is not strong enough for that. Lower the liqueur strength or use stronger spirit."; return; }
+    var spirit = v*t/sp, sugar = v*sw/1000, water = v - spirit - sugar*0.62;
+    if (water < 0) { $("lout").textContent = "That much sugar will not fit at this strength. Choose less sweetness, a lower strength or stronger spirit."; return; }
+    $("lout").textContent = "Mix " + Math.round(spirit) + " mL of spirit, " + Math.round(sugar) + " g of white sugar and about " + Math.round(water) + " mL of water.";
+  }
+  ["lv","lt","ls"].forEach(function (id) { $(id).addEventListener("input", liqueur); }); $("lw").addEventListener("change", liqueur); liqueur();
+
+  // ---- Dilution calculator ----
+  function dil() {
+    var d = KB.dilute(parseFloat($("dl").value), parseFloat($("da").value), parseFloat($("dt").value));
+    $("dout").classList.toggle("has", !!d);
+    $("dout").textContent = d ? "Add about " + d.water + " L of water. You end up with about " + d.total + " L at " + parseFloat($("dt").value) + "%." : "Enter what you collected and its strength. The strength must be above the target.";
+  }
+  ["dl","da","dt"].forEach(function (id) { $(id).addEventListener("input", dil); });
+  ["tmax","tmin"].forEach(function (id) { $(id).addEventListener("input", function () { touched = true; $("tempnote").textContent = "Using your figures."; render(); }); });
+  ["kit","spot"].forEach(function (id) { $(id).addEventListener("change", render); });
+  render();
+
+  // ---- Batches: saved on this device, and to the viewer's Claude account when that is available ----
+  var KEY = "kitbrew.batches.v1", batches = [], remote = null;
+  try { batches = JSON.parse(localStorage.getItem(KEY) || "[]") || []; } catch (e) { batches = []; }
+  function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(batches)); } catch (e) {} }
+  function saveBatch(b) {
+    b.updated = Date.now(); saveLocal();
+    if (remote) { try { remote.db.doc(remote.path + "/" + b.id).set(JSON.parse(JSON.stringify(b))).catch(function () {}); } catch (e) {} }
+  }
+  function removeBatch(b) {
+    batches = batches.filter(function (x) { return x.id !== b.id; }); saveLocal();
+    if (remote) { try { remote.db.doc(remote.path + "/" + b.id).delete().catch(function () {}); } catch (e) {} }
+    drawBatches();
+  }
+  async function connect() {
+    try {
+      if (!window.claude || !window.claude.use) return;
+      var db = await window.claude.use("db"), user = await window.claude.use("user");
+      if (!db || !user) return;
+      var id = await user.id(); if (!id) return;
+      var path = "data/users/" + id;
+      var snap = await db.collection(path).get();
+      var seen = {};
+      (snap.docs || []).forEach(function (d) {
+        var r = d.data(); if (!r || !r.id) return; seen[r.id] = 1;
+        var mine = batches.find(function (x) { return x.id === r.id; });
+        if (!mine) batches.push(JSON.parse(JSON.stringify(r)));
+        else if ((r.updated || 0) > (mine.updated || 0)) Object.assign(mine, JSON.parse(JSON.stringify(r)));
+      });
+      remote = {db:db, path:path};
+      var fresh = !(snap.metadata && snap.metadata.fromCache);
+      if (fresh) batches.forEach(function (b) { if (!seen[b.id]) saveBatch(b); });
+      saveLocal(); drawBatches();
+      $("savenote").textContent = "Batches save to your Claude account and follow you between devices. Only you can see them.";
+    } catch (e) {}
+  }
+
+  function numInput(id, label, value, placeholder, onchange) {
+    var i = el("input", {id:id, type:"number", inputmode:"decimal", step:"0.001", min:"0.99", max:"1.2", placeholder:"e.g. " + placeholder});
+    if (value) i.value = value;
+    i.addEventListener("change", function () { onchange(parseFloat(i.value) || null); });
+    return el("label", {for:id, text:label}, [i]);
+  }
+  function dateInput(id, label, value, onchange) {
+    var i = el("input", {id:id, type:"date"}); if (value) i.value = value;
+    i.addEventListener("change", function () { onchange(i.value || null); });
+    return el("label", {for:id, text:label}, [i]);
+  }
+  var ICONS = {
+    wash:'<svg viewBox="0 0 32 32"><path d="M8 26c-4 0-4-7 0-10 2-1.6 3-3 3-6h4c0 3 1 4.4 3 6 4 3 4 10 0 10z"/><path d="M13 10V7c0-3 6-3 9-1l3 3"/><rect x="23" y="9" width="5" height="12" rx="2"/><path d="M25.5 21v4"/></svg>',
+    rum:'<svg viewBox="0 0 32 32"><path d="M9 5h14c3 5 3 17 0 22H9c-3-5-3-17 0-22z"/><path d="M7.2 11h17.6M7.2 21h17.6M16 5v22"/></svg>',
+    beer:'<svg viewBox="0 0 32 32"><path d="M13 3h6v6c0 2 3 3 3 7v11a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2V16c0-4 3-5 3-7z"/><path d="M10 18h12M10 24h12"/></svg>'
+  };
+  function medal(kitKey) {
+    var k = KB.KITS[kitKey], m = el("span", {class:"medal", "aria-hidden":"true"});
+    m.innerHTML = ICONS[k.rum || k.whisky ? "rum" : k.type === "wash" ? "wash" : "beer"];
+    return m;
+  }
+  function drawBatch(b) {
+    var wash = KB.KITS[b.kit].type === "wash", now = today(), rows;
+    if (wash) {
+      var w = KB.washTimeline(b.start, b.kit);
+      rows = [["Mix and add yeast", w.brew], ["First reading", w.firstReading], ["Second reading", w.secondReading], ["Clear the wash", w.clear], ["Ready for the still", w.ready]];
+    } else {
+      var t = KB.timeline(b.start, b.yeast, b.bottled);
+      rows = [["Brew day", t.brew], ["First reading", t.firstReading], ["Second reading", t.secondReading]];
+      rows.push(b.bottled ? ["Bottled", b.bottled] : ["Bottle from", t.earliestBottle]);
+      rows.push(["First taste", t.firstTaste], ["At its best", t.best]);
+    }
+    var next = rows.find(function (r) { return r[1] >= now; });
+    var dl = el("ol", {class:"line"});
+    rows.forEach(function (r) {
+      var cls = r[1] < now ? "past" : (next && r === next ? "now" : "");
+      dl.appendChild(el("li", {class:cls}, [el("span", {class:"what", text:r[0]}), el("span", {class:"when", text:nice(r[1]) + (r[1] === now ? ", today" : "")})]));
+    });
+    var res = el("div", {class:"result"}), prim = el("p", {class:"muted"}), washAbv = 0, runOut = el("p", {class:"muted"});
+    function plainNum(id, label, key, step, ph) {
+      var i = el("input", {id:id, type:"number", inputmode:"decimal", step:step, min:"0", placeholder:"e.g. " + ph}); if (b[key]) i.value = b[key];
+      i.addEventListener("change", function () { b[key] = parseFloat(i.value) || null; saveBatch(b); runText(); drawHistory(); });
+      return el("label", {for:id, text:label}, [i]);
+    }
+    function runText() {
+      if (!wash) return;
+      var r = KB.recovery(25, washAbv, b.sl, b.sa), d = KB.dilute(b.sl, b.sa, 40);
+      if (!b.sl || !b.sa) runOut.textContent = "After a run, record what came off the still to see how it went.";
+      else if (!r) runOut.textContent = (d ? "Add about " + d.water + " L of water for " + d.total + " L at 40%. " : "") + "Enter all three hydrometer readings above to see how much of the alcohol you collected.";
+      else runOut.textContent = "You collected " + r.pure + " L of pure alcohol, about " + r.share + "% of what the wash held." + (r.share > 100 ? " That is more than the wash could hold, so check the readings." : r.share < 70 ? " That is on the low side. A leak, a rushed run or stopping early are the usual causes." : "") + (d ? " Add about " + d.water + " L of water for " + d.total + " L at 40%." : "");
+    }
+    function check() {
+      var c = (wash ? KB.washCheck : KB.bottleCheck)(b.og || 0, b.g1 || 0, b.d1, b.g2 || 0, b.d2, !!KB.KITS[b.kit].steady);
+      washAbv = wash && c.abv ? c.abv : 0; runText();
+      var extra = "";
+      if (c.abv && wash) { var sp = KB.spirit(25, c.abv, 40); extra = " The wash is about " + c.abv + "% alcohol. Through a still, expect roughly " + sp.atTarget + " L of spirit at 40%."; }
+      else if (c.abv) extra = " About " + c.abv + "% alcohol once carbonated.";
+      res.setAttribute("data-r", c.r); res.textContent = c.text + extra;
+    }
+    function primText() {
+      var p = KB.priming(+size.value, 23);
+      prim.textContent = "About " + p.bottles + " bottles. Per bottle: " + p.drops + " carbonation drop" + (p.drops > 1 ? "s" : "") + ", or " + p.grams + " g of white sugar (about " + p.tsp + " level teaspoon" + (p.tsp === 1 ? "" : "s") + ").";
+    }
+    var size = el("select", {id:"sz-" + b.id});
+    [[375,"375 mL stubbies"],[500,"500 mL bottles"],[750,"750 mL longnecks"],[1250,"1.25 L PET"]].forEach(function (o) { size.appendChild(el("option", {value:o[0], text:o[1]})); });
+    size.value = b.size || 750;
+    size.addEventListener("change", function () { b.size = +size.value; saveBatch(b); primText(); });
+    function set(k) { return function (v) { b[k] = v; saveBatch(b); check(); drawHistory(); }; }
+    var del = el("button", {class:"del", type:"button", text:"Delete batch"});
+    del.addEventListener("click", function () { if (del.dataset.sure) removeBatch(b); else { del.dataset.sure = "1"; del.textContent = "Press again to delete"; } });
+    var bottleBtn = el("button", {type:"button", text:b.bottled ? "Undo bottled" : "I bottled it today"});
+    bottleBtn.addEventListener("click", function () { b.bottled = b.bottled ? null : today(); saveBatch(b); drawBatches(); });
+    var nextText = "All steps done.";
+    if (next) {
+      var nwhen = next[1] === now ? "today" : nice(next[1]);
+      nextText = "Next: " + (next[0] === "Bottle from" ? "bottle it from " + nwhen : next[0].charAt(0).toLowerCase() + next[0].slice(1) + ", " + nwhen);
+    }
+    // One reading: its label full width, then the number and the date it was taken side by side.
+    function pair(n, label, dateLabel) {
+      var ph = KB.KITS[b.kit].rum ? "1.020" : KB.KITS[b.kit].whisky ? "1.005" : wash ? "0.990" : "1.010";
+      var gi = numInput("g" + n + "-" + b.id, label, b["g" + n], ph, set("g" + n)).lastChild;
+      var di = dateInput("d" + n + "-" + b.id, dateLabel, b["d" + n], set("d" + n)).lastChild;
+      gi.setAttribute("placeholder", ph); di.setAttribute("aria-label", dateLabel);
+      return el("div", {class:"rd"}, [el("label", {for:gi.id, text:label}), gi, di]);
+    }
+    var ogLabel = numInput("og-" + b.id, "Hydrometer reading before the yeast goes in", b.og, KB.KITS[b.kit].whisky ? "1.066" : wash ? "1.090" : "1.040", set("og"));
+    ogLabel.className = "wide";
+    var card = el("article", {class:"batch stack", "data-kind":wash ? "wash" : "beer"}, [
+      el("div", {class:"cap"}, [medal(b.kit), el("div", {}, [el("h3", {text:KB.KITS[b.kit].label}), el("p", {text:KB.YEASTS[b.yeast].label + (wash ? ", 25 litres" : ", 23 litres")})])]),
+      el("p", {class:"next", text:nextText}),
+      dl,
+      el("div", {class:"readings"}, [ogLabel]),
+      pair("1", "First hydrometer reading", "Date of the first reading"),
+      pair("2", "Second reading, a day later", "Date of the second reading"),
+      res,
+      wash ? el("h4", {class:"runh", text:"Still run"}) : null,
+      wash ? el("div", {class:"readings"}, [plainNum("sl-" + b.id, "Spirit collected, L", "sl", "0.05", "3.5"), plainNum("sa-" + b.id, "Its strength, %", "sa", "1", "90")]) : null, wash ? runOut : null,
+      wash ? null : el("label", {for:"sz-" + b.id, text:"Bottle size"}, [size]), wash ? null : prim,
+      wash ? null : el("div", {class:"row"}, [bottleBtn]),
+      del
+    ]);
+    check(); primText();
+    return el("div", {class:"tagwrap"}, [card]);
+  }
+  function drawHistory() {
+    var runs = [];
+    batches.forEach(function (b) {
+      var k = KB.KITS[b.kit]; if (!k || k.type !== "wash" || !(b.og > b.g2) || !b.g2) return;
+      var r = KB.recovery(25, (b.og - b.g2)*131.25, b.sl, b.sa); if (r) runs.push({b:b, r:r});
+    });
+    var h = $("history"); h.hidden = !runs.length; if (!runs.length) return;
+    var best = runs.slice().sort(function (a, c) { return c.r.share - a.r.share; })[0];
+    var pure = runs.reduce(function (t, x) { return t + x.r.pure; }, 0), avg = Math.round(runs.reduce(function (t, x) { return t + x.r.share; }, 0)/runs.length);
+    h.textContent = runs.length + (runs.length === 1 ? " still run recorded. " : " still runs recorded. ") + "On average you collected " + avg + "% of the alcohol in the wash, enough for about " + Math.round(pure/0.4/0.7) + " bottles at 40% so far." + (runs.length > 1 ? " Best run: " + KB.KITS[best.b.kit].label + " started " + nice(best.b.start) + ", " + best.r.share + "%." : "");
+  }
+  function drawBatches() {
+    drawHistory();
+    var box = $("batches"); if (!batches.length) return;
+    box.textContent = "";
+    batches.slice().sort(function (a, b) { return a.start < b.start ? 1 : -1; }).forEach(function (b) { box.appendChild(drawBatch(b)); });
+  }
+  $("start").addEventListener("click", function () {
+    if (!current) return;
+    var b = {id:"b" + Date.now().toString(36), kit:$("kit").value, yeast:current.yeast, start:today(), size:750};
+    batches.push(b); saveBatch(b); drawBatches();
+    go("batches", true);
+  });
+  // Drawn after load so the form-restore script below leaves these self-saving fields alone.
+  window.addEventListener("load", function () { drawBatches(); connect(); wake(); });
+})();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
